@@ -21,24 +21,26 @@ Newcomers often have a list of errands and appointments but still need to turn t
 
 ## Run with Docker
 
-From the repository root, use the tracked `docker-compose.yml`.
+Install Docker Desktop or Docker Engine with the Compose plugin, then start Docker. Clone the repository and run the following commands from the project root.
 
 ```sh
+git clone https://github.com/mayankranjan-dev/Parichay_In.git
+cd Parichay_In
 docker compose up --build
 ```
 
-Open <http://localhost:3000>. Check <http://localhost:3000/api/health> for API health. The keyless workflow starts without an environment file.
+Open <http://localhost:3000>. Check <http://localhost:3000/api/health> for API health. The keyless workflow starts without an environment file or API keys. To stop the services, press Ctrl+C and run `docker compose down` from the project root.
 
 React, TypeScript, Vite and Tailwind CSS serve the dashboard. FastAPI and Pydantic handle parsing, uploads and scheduling. Nginx forwards same-origin API requests under `/api/`. Approved plans and locations use browser local storage.
 
 ## Develop and test
 
-Run the backend and frontend in separate terminals with Python 3.13, uv and Node.js 22.12 or later.
+Install Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 22.12 or later. From the project root, start the backend in one terminal.
 
 ```sh
 cd backend
 uv sync --locked
-uv run uvicorn app.main:app --reload
+uv run --locked uvicorn app.main:app --reload
 ```
 
 ```sh
@@ -47,7 +49,42 @@ npm ci
 npm run dev
 ```
 
-Run `uv run ruff check app tests` and `uv run python -m unittest discover -s tests` in `backend/`. With the application running, run `npx playwright install chromium`, `npm test`, `npm run lint` and `npm run build` in `frontend/`. See [TEST_REPORT.md](TEST_REPORT.md) for observed results.
+Open <http://localhost:3000>. Vite forwards API requests to the backend at port 8000. Run the frontend commands in a second terminal opened at the project root.
+
+For backend checks, run `uv run ruff check app tests` and `uv run python -m unittest discover -s tests` in `backend/`. With the application running, execute `npx playwright install chromium`, `npm test`, `npm run lint` and `npm run build` in `frontend/`.
+
+## Project structure
+
+```text
+Parichay_In/
+├── backend/
+│   ├── app/
+│   │   ├── api/              # Health, planning and document endpoints
+│   │   ├── documents.py      # PDF, DOCX and TXT extraction
+│   │   ├── limits.py         # Request size and rate limits
+│   │   ├── planning.py       # Task extraction and scheduling
+│   │   ├── providers.py      # Optional server-side language provider
+│   │   └── main.py           # FastAPI application
+│   ├── tests/                # Backend regression tests
+│   ├── pyproject.toml
+│   └── uv.lock
+├── frontend/
+│   ├── public/               # App icons and web manifest
+│   ├── src/
+│   │   ├── assets/           # Product logo
+│   │   ├── components/       # Reusable dashboard components
+│   │   ├── plans/            # Plan editing, storage and Maps links
+│   │   ├── voice/            # Browser speech provider and controls
+│   │   ├── App.tsx
+│   │   └── styles.css
+│   ├── tests/                # Browser workflow and responsive tests
+│   ├── package.json
+│   └── package-lock.json
+├── docs/                     # Application screenshots
+├── .env.example              # Optional settings
+├── docker-compose.yml
+└── vercel.json               # Vercel service routing
+```
 
 ## Configuration and privacy
 
@@ -62,6 +99,4 @@ Speech availability depends on browser, locale, connection and device permission
 
 ## Hosting and roadmap
 
-The repository includes [Vercel setup instructions](DEPLOYMENT.md). The [submission checklist](submission/FINAL_SUBMISSION_CHECKLIST.md) tracks public deployment and video verification. Wispr, expanded verified translation, team-reviewed City+ and moderated Community journeys are roadmap items.
-
-[Pitch deck](submission/PARICHAY_In_Pitch_Deck.pdf) · [Demo script](submission/DEMO_SCRIPT.md)
+For Vercel, import the repository using its root as the project root. The service configuration routes `/api/*` to FastAPI and other requests to Vite. Configure optional provider credentials only on the server. Wispr, expanded verified translation, team-reviewed City+ and moderated Community journeys are roadmap items.

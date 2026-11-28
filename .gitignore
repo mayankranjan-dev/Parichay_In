@@ -13,3 +13,11 @@ __pycache__/
 Thumbs.db
 .vercel/
 .ruff_cache/
+
+# Local project notes and submission materials
+/AGENTS.md
+/BUILD_STATUS.md
+/DEPLOYMENT.md
+/PROJECT_CONTEXT.md
+/TEST_REPORT.md
+/submission/
