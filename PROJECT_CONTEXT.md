@@ -23,6 +23,8 @@ PARICHAY In is a voice-first companion for Indian cities and daily errands, buil
 
 ## Start with Docker Compose
 
+The repository's `docker-compose.yml` defines both services.
+
 ```sh
 docker compose up --build
 ```

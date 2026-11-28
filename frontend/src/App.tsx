@@ -520,7 +520,7 @@ export function App() {
                   ? []
                   : plan.tasks
                       .filter((t) => !t.completed && t.destination)
-                      .map((t) => t.destination!)
+                      .flatMap((t) => t.destination ? [t.destination] : [])
               }
             />
           )}
