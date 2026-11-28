@@ -13,6 +13,9 @@
     "test": "node tests/planning.mjs && node tests/routines.cjs && node tests/mobile.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.0",
+    "@fontsource/noto-sans": "^5.3.0",
+    "@fontsource/noto-sans-devanagari": "^5.3.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
