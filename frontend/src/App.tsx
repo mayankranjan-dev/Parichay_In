@@ -1,3 +1,4 @@
+import {Routines} from './plans/Routines'
 import {api,post,maps,type Review} from './plans/api'
 import {TaskEditor} from './plans/TaskEditor'
 import { Waveform } from './components/Waveform'
@@ -301,27 +302,8 @@ export function App() {
               <section className="quick-section">
                 <h2>Quick actions</h2>
                 <div className="quick-grid">
-                  {quickActions.map((action) =>
-                    action.section === 'Plan' ? (
-                      <button
-                        className="quick-card"
-                        key={action.title}
-                        onClick={() =>
-                          document.getElementById('new-task')?.focus()
-                        }
-                      >
-                        <Icon name={action.icon} />
-                        <span>{action.title}</span>
-                        <small>Open planner ↗</small>
-                      </button>
-                    ) : (
-                      <div className="quick-card planned" key={action.title}>
-                        <Icon name={action.icon} />
-                        <span>{action.title}</span>
-                        <small>Planned</small>
-                      </div>
-                    ),
-                  )}
+                  {quickActions.map(action => action.title === 'Explore the City' ? <div className="quick-card planned" key={action.title}><Icon name={action.icon}/><span>{action.title}</span><small>City+ · Planned</small></div> : <button className="quick-card" key={action.title} onClick={()=>{if(action.section==='Plan')document.getElementById('new-task')?.focus();else changeSection(action.section)}}><Icon name={action.icon}/><span>{action.title}</span><small>{action.section==='Discover'?'Maps search':action.section==='Talk'?'Language tools':'Open planner'}</small></button>)}
+                  <button className="text-button" onClick={()=>changeSection('Settings')}>On My Way ↗</button>
                 </div>
               </section>
             </>
@@ -342,6 +324,7 @@ export function App() {
               <p>Local connections are a future expansion of PARICHAY In.</p>
             </section>
           )}
+          {section === 'Settings' && <Routines stops={dirty?[]:plan.tasks.filter(t=>!t.completed && t.destination).map(t=>t.destination!)}/>}
           {section === 'Settings' && (
             <section className="content-card">
               <h2>Your preferences</h2>

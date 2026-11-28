@@ -787,3 +787,4 @@ h3 {
     transition: none !important;
   }
 }
+.task-editor details,.routine label,.content-card>label,.translate-pane label{display:block;font-size:13px;margin:8px 0}.task-editor details{padding:0 4px 10px;border-bottom:1px solid var(--line)}summary{cursor:pointer;color:var(--terra);padding:7px 0}.task-editor details label{display:block;margin:7px 0}.task-editor details input:not([type=checkbox]),.routine input:not([type=checkbox]),.content-card>label input,.translate-pane textarea{display:block;width:100%;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:8px}.task-tools{display:flex;gap:12px;flex-wrap:wrap}.task-tools button,.task-tools select{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:6px}.routine h2:not(:first-child){margin-top:18px}.plan-warning{font-size:13px;margin:8px 0;color:#784320}.task-card small{overflow-wrap:anywhere}
