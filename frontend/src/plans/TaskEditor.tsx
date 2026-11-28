@@ -1,20 +1,126 @@
-import type {ApprovedTask} from './approvedPlanStorage'
+import type { ApprovedTask } from './approvedPlanStorage'
 interface Props {
- item: ApprovedTask; index: number; tasks: ApprovedTask[];
- edit: (changes: Partial<ApprovedTask>)=>void; move:(by:number)=>void; remove:()=>void; complete:()=>void
+  item: ApprovedTask
+  index: number
+  tasks: ApprovedTask[]
+  edit: (changes: Partial<ApprovedTask>) => void
+  move: (by: number) => void
+  remove: () => void
+  complete: () => void
 }
-export function TaskEditor({item,index,tasks,edit,move,remove,complete}: Props) {
- return <article className="task-editor"><div className="task-card">
- <input type="checkbox" checked={item.completed} onChange={complete} aria-label={'Complete task '+(index+1)}/>
- <div><input className="task-label" aria-label={'Task '+(index+1)} value={item.label} maxLength={500} onChange={e=>edit({label:e.target.value})}/>
- <small>{item.completed?'Completed':'Pending'} {item.appointment && ' · '+item.appointment}{item.destination && ' · '+item.destination}</small></div>
- <button className="remove-task" aria-label={'Remove task '+(index+1)} onClick={remove}>×</button></div>
- <details open={!item.local && !item.destination ? true : undefined}><summary>Stop details & order</summary>
- <label>Destination <input value={item.destination??''} maxLength={300} disabled={item.local} placeholder="Which place or address?" onChange={e=>edit({destination:e.target.value})}/></label>
- <label><input type="checkbox" checked={!!item.local} onChange={e=>edit({local:e.target.checked,destination:''})}/> No travel needed</label>
- <label>Appointment time (optional)<input type="time" value={item.appointment??''} onChange={e=>edit({appointment:e.target.value})}/></label>
- <label>Requirements<input value={item.requirement??''} maxLength={300} onChange={e=>edit({requirement:e.target.value})}/></label>
- {tasks.length>1 && <fieldset><legend>Must follow</legend>{tasks.filter(t=>t.id!==item.id).map(t=><label key={t.id}><input type="checkbox" checked={item.after?.includes(t.id)??false} onChange={e=>edit({after:e.target.checked?[...(item.after??[]),t.id]:(item.after??[]).filter(id=>id!==t.id)})}/> {t.label}</label>)}</fieldset>}
- <div className="task-tools"><button disabled={index===0} onClick={()=>move(-1)}>Move up</button><button disabled={index===tasks.length-1} onClick={()=>move(1)}>Move down</button></div>
- </details></article>
+export function TaskEditor({
+  item,
+  index,
+  tasks,
+  edit,
+  move,
+  remove,
+  complete,
+}: Props) {
+  return (
+    <article className="task-editor">
+      <div className="task-card">
+        <input
+          type="checkbox"
+          checked={item.completed}
+          onChange={complete}
+          aria-label={'Complete task ' + (index + 1)}
+        />
+        <div>
+          <input
+            className="task-label"
+            aria-label={'Task ' + (index + 1)}
+            value={item.label}
+            maxLength={500}
+            onChange={(e) => edit({ label: e.target.value })}
+          />
+          <small>
+            {item.completed ? 'Completed' : 'Pending'}{' '}
+            {item.appointment && ' · ' + item.appointment}
+            {item.destination && ' · ' + item.destination}
+          </small>
+        </div>
+        <button
+          type="button"
+          className="remove-task"
+          aria-label={'Remove task ' + (index + 1)}
+          onClick={remove}
+        >
+          ×
+        </button>
+      </div>
+      <details open={!item.completed}>
+        <summary>Stop details & order</summary>
+        <label>
+          Destination{' '}
+          <input
+            value={item.destination ?? ''}
+            maxLength={300}
+            disabled={item.local}
+            placeholder="Which place or address?"
+            onChange={(e) => edit({ destination: e.target.value })}
+          />
+        </label>
+        <label>
+          <input
+            type="checkbox"
+            checked={!!item.local}
+            onChange={(e) => edit({ local: e.target.checked, destination: '' })}
+          />{' '}
+          No travel needed
+        </label>
+        <label>
+          Appointment time (optional)
+          <input
+            type="time"
+            value={item.appointment ?? ''}
+            onChange={(e) => edit({ appointment: e.target.value })}
+          />
+        </label>
+        <label>
+          Requirements
+          <input
+            value={item.requirement ?? ''}
+            maxLength={300}
+            onChange={(e) => edit({ requirement: e.target.value })}
+          />
+        </label>
+        {tasks.length > 1 && (
+          <fieldset>
+            <legend>Must follow</legend>
+            {tasks
+              .filter((t) => t.id !== item.id)
+              .map((t) => (
+                <label key={t.id}>
+                  <input
+                    type="checkbox"
+                    checked={item.after?.includes(t.id) ?? false}
+                    onChange={(e) =>
+                      edit({
+                        after: e.target.checked
+                          ? [...(item.after ?? []), t.id]
+                          : (item.after ?? []).filter((id) => id !== t.id),
+                      })
+                    }
+                  />{' '}
+                  {t.label}
+                </label>
+              ))}
+          </fieldset>
+        )}
+        <div className="task-tools">
+          <button type="button" disabled={index === 0} onClick={() => move(-1)}>
+            Move up
+          </button>
+          <button
+            type="button"
+            disabled={index === tasks.length - 1}
+            onClick={() => move(1)}
+          >
+            Move down
+          </button>
+        </div>
+      </details>
+    </article>
+  )
 }

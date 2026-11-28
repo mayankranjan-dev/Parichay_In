@@ -1,6 +1,7 @@
-import {Routines} from './plans/Routines'
-import {api,post,maps,type Review} from './plans/api'
-import {TaskEditor} from './plans/TaskEditor'
+import { Translation } from './components/Translation'
+import { Routines } from './plans/Routines'
+import { api, post, maps, type Review } from './plans/api'
+import { TaskEditor } from './plans/TaskEditor'
 import { Waveform } from './components/Waveform'
 import { inputLanguages } from './voice/provider'
 import { useEffect, useState } from 'react'
@@ -64,12 +65,16 @@ export function App() {
   const [dirty, setDirty] = useState(false)
   const [task, setTask] = useState('')
   const [language, setLanguage] = useState(inputLanguages[0].code)
-  const [busy,setBusy]=useState(false)
-  const [preview,setPreview]=useState<string[]|null>(null)
-  const [nearby,setNearby]=useState('')
-  const [provider,setProvider]=useState(false)
-  const [useAI,setUseAI]=useState(false)
-  useEffect(()=>{api<{language_provider:boolean}>('capabilities').then(data=>setProvider(data.language_provider)).catch(()=>{})},[])
+  const [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState<string[] | null>(null)
+  const [nearby, setNearby] = useState('')
+  const [provider, setProvider] = useState(false)
+  const [useAI, setUseAI] = useState(false)
+  useEffect(() => {
+    api<{ language_provider: boolean }>('capabilities')
+      .then((data) => setProvider(data.language_provider))
+      .catch(() => {})
+  }, [])
   const voice = useVoice(transcript, setTranscript, language)
   const voiceLabels = {
     idle: 'Start listening',
@@ -90,40 +95,93 @@ export function App() {
     setDirty(true)
     setPreview(null)
   }
-  function persist(updated: ApprovedPlan,message: string) {
-    try { saveApprovedPlan(updated);setPlans(loadApprovedPlans());setPlan(updated);setDirty(false);setPreview(null);setNotice(message) }
-    catch { setNotice('Saving failed. Keep this tab open and retry.') }
+  function persist(updated: ApprovedPlan, message: string) {
+    try {
+      saveApprovedPlan(updated)
+      setPlans(loadApprovedPlans())
+      setPlan(updated)
+      setDirty(false)
+      setPreview(null)
+      setNotice(message)
+    } catch {
+      setNotice('Saving failed. Keep this tab open and retry.')
+    }
   }
   function complete(id: string) {
-    const updated={...plan,tasks:plan.tasks.map(t=>t.id===id?{...t,completed:!t.completed}:t)}
-    if(dirty) updatePlan(updated)
-    else persist(updated,'Task updated. '+(updated.tasks.find(t=>!t.completed)?.label??'All tasks complete.'))
+    const updated = {
+      ...plan,
+      tasks: plan.tasks.map((t) =>
+        t.id === id ? { ...t, completed: !t.completed } : t,
+      ),
+    }
+    if (dirty) updatePlan(updated)
+    else
+      persist(
+        updated,
+        'Task updated. ' +
+          (updated.tasks.find((t) => !t.completed)?.label ??
+            'All tasks complete.'),
+      )
   }
-  function receive(review:Review) {
-    if (review.intent==='next') { setNotice(next ? 'Next task: '+next.label+(next.destination?' at '+next.destination:'') : 'No pending tasks.');return }
-    if (review.intent==='nearby') {setNearby(review.query);changeSection('Discover');return}
-    if (review.intent==='complete') {
-      const target=review.query.trim().toLocaleLowerCase()
-      const matches=plan.tasks.filter(t=>!t.completed && target && t.label.toLocaleLowerCase().includes(target))
-      if(matches.length===1) complete(matches[0].id)
-      else setNotice('Which task did you complete? Use its checkbox, or say “complete” and its title.')
+  function receive(review: Review) {
+    if (review.intent === 'next') {
+      setNotice(
+        next
+          ? 'Next task: ' +
+              next.label +
+              (next.destination ? ' at ' + next.destination : '')
+          : 'No pending tasks.',
+      )
       return
     }
-    if(plan.tasks.length+review.tasks.length>40) throw new Error('A plan can contain up to 40 tasks.')
-    updatePlan({...plan,tasks:[...plan.tasks,...review.tasks]})
-    setNotice('Review each stop, confirm its destination or choose No travel needed.')
+    if (review.intent === 'nearby') {
+      setNearby(review.query)
+      changeSection('Discover')
+      return
+    }
+    if (review.intent === 'complete') {
+      const target = review.query.trim().toLocaleLowerCase()
+      const matches = plan.tasks.filter(
+        (t) =>
+          !t.completed &&
+          target &&
+          t.label.toLocaleLowerCase().includes(target),
+      )
+      if (matches.length === 1) complete(matches[0].id)
+      else
+        setNotice(
+          'Which task did you complete? Use its checkbox, or say “complete” and its title.',
+        )
+      return
+    }
+    if (plan.tasks.length + review.tasks.length > 40)
+      throw new Error('A plan can contain up to 40 tasks.')
+    updatePlan({ ...plan, tasks: [...plan.tasks, ...review.tasks] })
+    setNotice(
+      'Review each stop, confirm its destination or choose No travel needed.',
+    )
   }
-  async function run(action:()=>Promise<void>) {
+  async function run(action: () => Promise<void>) {
     setBusy(true)
-    try { await action() } catch(error){setNotice(error instanceof Error ? error.message : 'Request failed. Try again.')}
-    finally {setBusy(false)}
+    try {
+      await action()
+    } catch (error) {
+      setNotice(
+        error instanceof Error ? error.message : 'Request failed. Try again.',
+      )
+    } finally {
+      setBusy(false)
+    }
   }
-  async function reviewPlan(){
-    const draft=await post<Review>('itinerary',{tasks:plan.tasks})
-    setPlan({...plan,tasks:draft.tasks});setPreview(draft.warnings);setNotice('Review the order and any warnings, then approve.')
+  async function reviewPlan() {
+    const draft = await post<Review>('itinerary', { tasks: plan.tasks })
+    setPlan({ ...plan, tasks: draft.tasks })
+    setPreview(draft.warnings)
+    setNotice('Review the order and any warnings, then approve.')
   }
   function navigate() {
-    if(next?.destination && !dirty) window.open(maps(next.destination), '_blank','noopener,noreferrer')
+    if (next?.destination && !dirty)
+      window.open(maps(next.destination), '_blank', 'noopener,noreferrer')
   }
   return (
     <div className="app-shell">
@@ -134,8 +192,11 @@ export function App() {
         <div className="header-row">
           <a
             className="brand"
-            href="#"
-            onClick={() => changeSection('Home')}
+            href="/"
+            onClick={(event) => {
+              event.preventDefault()
+              changeSection('Home')
+            }}
             aria-label="PARICHAY In home"
           >
             <img src={logo} alt="" />
@@ -177,6 +238,7 @@ export function App() {
               </select>
             </label>
             <button
+              type="button"
               className="profile icon-button"
               aria-label="Profile settings"
               onClick={() => changeSection('Settings')}
@@ -187,12 +249,17 @@ export function App() {
         </div>
         <Skyline />
       </header>
-      {busy && <div role="status" className="notice">Preparing your request…</div>}
+      {busy && (
+        <div role="status" className="notice">
+          Preparing your request…
+        </div>
+      )}
       <div className="layout" inert={busy}>
         <aside className="sidebar">
           <nav aria-label="Main navigation">
             {sections.map((item) => (
               <button
+                type="button"
                 key={item}
                 className={'nav-item ' + (section === item ? 'active' : '')}
                 aria-current={section === item ? 'page' : undefined}
@@ -221,7 +288,7 @@ export function App() {
             </p>
             <h1>{section === 'Home' ? 'Namaste!' : section}</h1>
           </div>
-          {['Home', 'Plan', 'Talk'].includes(section) && (
+          {['Home', 'Plan'].includes(section) && (
             <>
               <section className="voice-section" aria-label="Voice request">
                 <div className="studio">
@@ -246,6 +313,7 @@ export function App() {
                   <Waveform state={voice.state} />
                   <div className="studio-controls">
                     <button
+                      type="button"
                       className="capture"
                       disabled={
                         voice.state === 'processing' ||
@@ -259,7 +327,11 @@ export function App() {
                       {voiceLabels[voice.state]}
                     </button>
                     {voice.active && (
-                      <button className="cancel" onClick={voice.cancel}>
+                      <button
+                        type="button"
+                        className="cancel"
+                        onClick={voice.cancel}
+                      >
                         Cancel
                       </button>
                     )}
@@ -276,21 +348,44 @@ export function App() {
                 )}
                 <form
                   className="transcript"
-                  onSubmit={event=>{event.preventDefault();void run(async()=>{receive(await post<Review>('extract',{text:transcript,language,use_ai:useAI}));setTranscript('')})}}
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    void run(async () => {
+                      receive(
+                        await post<Review>('extract', {
+                          text: transcript,
+                          language,
+                          use_ai: useAI,
+                        }),
+                      )
+                      setTranscript('')
+                    })
+                  }}
                 >
                   <label htmlFor="transcript">Your transcript</label>
                   <textarea
                     id="transcript"
                     rows={2}
-                    maxLength={12000} readOnly={voice.active}
+                    maxLength={12000}
+                    readOnly={voice.active}
                     value={transcript}
                     onChange={(event) => setTranscript(event.target.value)}
                     placeholder="Speak or type an errand…"
                   />
-                  {provider && <label><input type="checkbox" checked={useAI} onChange={e=>setUseAI(e.target.checked)}/> Use online language provider</label>}
+                  {provider && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={useAI}
+                        onChange={(e) => setUseAI(e.target.checked)}
+                      />{' '}
+                      Use online language provider
+                    </label>
+                  )}
                   <div className="input-footer">
                     <small>Edit before adding to your day.</small>
                     <button
+                      type="submit"
                       className="text-button"
                       disabled={voice.active || !transcript.trim()}
                     >
@@ -298,22 +393,116 @@ export function App() {
                     </button>
                   </div>
                 </form>
+                <details className="document-import">
+                  <summary>Import errands from a document</summary>
+                  <label>
+                    Choose PDF, DOCX or UTF-8 TXT (up to 4 MB)
+                    <input
+                      type="file"
+                      accept=".pdf,.docx,.txt"
+                      disabled={voice.active}
+                      onChange={(event) => {
+                        const file = event.currentTarget.files?.[0]
+                        event.currentTarget.value = ''
+                        if (!file) return
+                        if (
+                          !/\.(pdf|docx|txt)$/i.test(file.name) ||
+                          !file.size ||
+                          file.size > 4000000
+                        ) {
+                          setNotice(
+                            'Choose a non-empty PDF, DOCX or TXT up to 4 MB.',
+                          )
+                          return
+                        }
+                        void run(async () =>
+                          receive(
+                            await api<Review>('documents', {
+                              method: 'POST',
+                              body: file,
+                              headers: {
+                                'X-Filename': encodeURIComponent(file.name),
+                                'Content-Type': 'application/octet-stream',
+                              },
+                            }),
+                          ),
+                        )
+                      }}
+                    />
+                  </label>
+                </details>
               </section>
               <section className="quick-section">
                 <h2>Quick actions</h2>
                 <div className="quick-grid">
-                  {quickActions.map(action => action.title === 'Explore the City' ? <div className="quick-card planned" key={action.title}><Icon name={action.icon}/><span>{action.title}</span><small>City+ · Planned</small></div> : <button className="quick-card" key={action.title} onClick={()=>{if(action.section==='Plan')document.getElementById('new-task')?.focus();else changeSection(action.section)}}><Icon name={action.icon}/><span>{action.title}</span><small>{action.section==='Discover'?'Maps search':action.section==='Talk'?'Language tools':'Open planner'}</small></button>)}
-                  <button className="text-button" onClick={()=>changeSection('Settings')}>On My Way ↗</button>
+                  {quickActions.map((action) =>
+                    action.title === 'Explore the City' ? (
+                      <div className="quick-card planned" key={action.title}>
+                        <Icon name={action.icon} />
+                        <span>{action.title}</span>
+                        <small>City+ · Planned</small>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        className="quick-card"
+                        key={action.title}
+                        onClick={() => {
+                          if (action.section === 'Plan')
+                            document.getElementById('new-task')?.focus()
+                          else changeSection(action.section)
+                        }}
+                      >
+                        <Icon name={action.icon} />
+                        <span>{action.title}</span>
+                        <small>
+                          {action.section === 'Discover'
+                            ? 'Maps search'
+                            : action.section === 'Talk'
+                              ? 'Language tools'
+                              : 'Open planner'}
+                        </small>
+                      </button>
+                    ),
+                  )}
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={() => changeSection('Settings')}
+                  >
+                    On My Way ↗
+                  </button>
                 </div>
               </section>
             </>
           )}
+          {section === 'Talk' && <Translation available={provider} />}
           {section === 'Discover' && (
             <section className="content-card">
               <Icon name="discover" size={32} />
-              <h2>Place discovery</h2><label>Find nearby<input value={nearby} maxLength={300} onChange={e=>setNearby(e.target.value)} placeholder="Pharmacy, market or place"/></label>{nearby.trim() && <a className="text-button" href={maps(nearby+' near '+city,true)} target="_blank" rel="noreferrer">Search Google Maps</a>}
+              <h2>Place discovery</h2>
+              <label>
+                Find nearby
+                <input
+                  value={nearby}
+                  maxLength={300}
+                  onChange={(e) => setNearby(e.target.value)}
+                  placeholder="Pharmacy, market or place"
+                />
+              </label>
+              {nearby.trim() && (
+                <a
+                  className="text-button"
+                  href={maps(nearby + ' near ' + city, true)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Search Google Maps
+                </a>
+              )}
               <p>
-                Search Google Maps for places in {city}. Maps provides the results.
+                Search Google Maps for places in {city}. Maps provides the
+                results.
               </p>
             </section>
           )}
@@ -324,14 +513,24 @@ export function App() {
               <p>Local connections are a future expansion of PARICHAY In.</p>
             </section>
           )}
-          {section === 'Settings' && <Routines stops={dirty?[]:plan.tasks.filter(t=>!t.completed && t.destination).map(t=>t.destination!)}/>}
+          {section === 'Settings' && (
+            <Routines
+              stops={
+                dirty
+                  ? []
+                  : plan.tasks
+                      .filter((t) => !t.completed && t.destination)
+                      .map((t) => t.destination!)
+              }
+            />
+          )}
           {section === 'Settings' && (
             <section className="content-card">
               <h2>Your preferences</h2>
               <p>Choose your city and language in the header.</p>
               <p id="language-note">
                 English and Hindi speech input are available in supporting
-                browsers. More languages and translation are coming later.
+                browsers. Open Talk for translation availability.
               </p>
               <p>
                 Approved plans are saved in this browser on this device. Browser
@@ -341,10 +540,23 @@ export function App() {
           )}
           {section === 'Saved' && (
             <section className="content-card">
-              <h2>Your approved plans</h2><button className="text-button" disabled={dirty} onClick={()=>{setPlan({id:crypto.randomUUID(),tasks:[]});setPreview(null);changeSection('Plan')}}>Start a new plan</button>
+              <h2>Your approved plans</h2>
+              <button
+                type="button"
+                className="text-button"
+                disabled={dirty}
+                onClick={() => {
+                  setPlan({ id: crypto.randomUUID(), tasks: [] })
+                  setPreview(null)
+                  changeSection('Plan')
+                }}
+              >
+                Start a new plan
+              </button>
               {plans.length ? (
                 plans.map((saved) => (
                   <button
+                    type="button"
                     className="saved-plan"
                     key={saved.id}
                     onClick={() => {
@@ -372,6 +584,7 @@ export function App() {
             {notice}{' '}
             {notice && window.speechSynthesis && (
               <button
+                type="button"
                 disabled={voice.active}
                 onClick={() => voice.speak(notice)}
               >
@@ -405,10 +618,40 @@ export function App() {
                 </div>
               </div>
             )}
-            {plan.tasks.map((item,index)=><TaskEditor key={item.id} item={item} index={index} tasks={plan.tasks}
-            complete={()=>complete(item.id)} edit={changes=>updatePlan({...plan,tasks:plan.tasks.map(t=>t.id===item.id?{...t,...changes}:t)})}
-            move={by=>{const tasks=plan.tasks.slice(); tasks.splice(index,1);tasks.splice(index+by,0,item);updatePlan({...plan,tasks})}}
-            remove={()=>updatePlan({...plan,tasks:plan.tasks.filter(t=>t.id!==item.id).map(t=>({...t,after:t.after?.filter(id=>id!==item.id)}))})}/>)}
+            {plan.tasks.map((item, index) => (
+              <TaskEditor
+                key={item.id}
+                item={item}
+                index={index}
+                tasks={plan.tasks}
+                complete={() => complete(item.id)}
+                edit={(changes) =>
+                  updatePlan({
+                    ...plan,
+                    tasks: plan.tasks.map((t) =>
+                      t.id === item.id ? { ...t, ...changes } : t,
+                    ),
+                  })
+                }
+                move={(by) => {
+                  const tasks = plan.tasks.slice()
+                  tasks.splice(index, 1)
+                  tasks.splice(index + by, 0, item)
+                  updatePlan({ ...plan, tasks })
+                }}
+                remove={() =>
+                  updatePlan({
+                    ...plan,
+                    tasks: plan.tasks
+                      .filter((t) => t.id !== item.id)
+                      .map((t) => ({
+                        ...t,
+                        after: t.after?.filter((id) => id !== item.id),
+                      })),
+                  })
+                }
+              />
+            ))}
           </div>
           <form
             className="add-task"
@@ -437,23 +680,44 @@ export function App() {
               value={task}
               onChange={(event) => setTask(event.target.value)}
             />
-            <button className="button secondary" disabled={!task.trim() || plan.tasks.length>=40}>
+            <button
+              type="submit"
+              className="button secondary"
+              disabled={!task.trim() || plan.tasks.length >= 40}
+            >
               <Icon name="plus" size={18} />
               Add task
             </button>
           </form>
           <button
+            type="button"
             className="button primary"
             disabled={
               !dirty ||
               !plan.tasks.length ||
-              plan.tasks.some((item) => !item.label.trim() || (!item.local && !item.destination?.trim()))
+              plan.tasks.some(
+                (item) =>
+                  !item.label.trim() ||
+                  (!item.local && !item.destination?.trim()),
+              )
             }
-            onClick={()=>preview ? persist(plan,'Itinerary approved. Next: '+(next?.label??'All tasks complete.')) : void run(reviewPlan)}
+            onClick={() =>
+              preview
+                ? persist(
+                    plan,
+                    'Itinerary approved. Next: ' +
+                      (next?.label ?? 'All tasks complete.'),
+                  )
+                : void run(reviewPlan)
+            }
           >
             {preview ? 'Approve & save itinerary' : 'Review itinerary'}
           </button>
-          {preview?.map(msg=><p className="plan-warning" key={msg}>{msg}</p>)}
+          {preview?.map((msg) => (
+            <p className="plan-warning" key={msg}>
+              {msg}
+            </p>
+          ))}
           <div className="next-task">
             <Icon name="navigate" size={20} />
             <small>NEXT PENDING TASK</small>
@@ -464,6 +728,7 @@ export function App() {
                   : 'Waiting for a task')}
             </p>
             <button
+              type="button"
               className="button secondary"
               disabled={!next?.destination || dirty}
               onClick={navigate}
@@ -478,4 +743,3 @@ export function App() {
     </div>
   )
 }
-

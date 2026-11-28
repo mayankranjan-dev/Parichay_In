@@ -3,6 +3,9 @@ name: parichay-in
 services:
   backend:
     build: ./backend
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      PARICHAY_MODEL: ${PARICHAY_MODEL:-}
     healthcheck:
       test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
       interval: 10s

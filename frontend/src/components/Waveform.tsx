@@ -1,11 +1,14 @@
-﻿import { useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { VoiceState } from '../types'
 
 const half = [
   4, 5, 8, 12, 10, 7, 14, 22, 31, 37, 29, 19, 13, 20, 31, 45, 62, 72, 60, 42,
   28, 20, 30, 47, 65, 83,
 ]
-const bars = [...half, 96, ...half.slice().reverse()]
+const bars = [...half, 96, ...half.slice().reverse()].map((height, i) => ({
+  height,
+  x: i * 8,
+}))
 
 export function Waveform({ state }: { state: VoiceState }) {
   const svg = useRef<SVGSVGElement>(null)
@@ -24,7 +27,7 @@ export function Waveform({ state }: { state: VoiceState }) {
     let context: AudioContext | undefined
     let frame = 0
     const close = () => {
-      stream?.getTracks().forEach((track) => track.stop())
+      for (const track of stream?.getTracks() ?? []) track.stop()
       if (context && context.state !== 'closed')
         void context.close().catch(() => {})
     }
@@ -45,7 +48,7 @@ export function Waveform({ state }: { state: VoiceState }) {
           analyser.getByteTimeDomainData(samples)
           let sum = 0
           for (const sample of samples) sum += ((sample - 128) / 128) ** 2
-          element!.style.setProperty(
+          element?.style.setProperty(
             '--level',
             String(Math.min(1.2, 0.35 + 5 * Math.sqrt(sum / samples.length))),
           )
@@ -69,10 +72,10 @@ export function Waveform({ state }: { state: VoiceState }) {
       viewBox="0 0 422 106"
       aria-hidden="true"
     >
-      {bars.map((height, i) => (
+      {bars.map(({ height, x }, i) => (
         <rect
-          key={i}
-          x={i * 8}
+          key={x}
+          x={x}
           y={(106 - height) / 2}
           width="4.5"
           height={height}

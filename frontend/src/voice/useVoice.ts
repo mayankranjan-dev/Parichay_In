@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   browserSpeech,
   describeError,
@@ -19,18 +19,18 @@ export function useVoice(
   const generation = useRef(0)
   const original = useRef('')
   const timer = useRef(0)
-  function release() {
+  const release = useCallback(() => {
     generation.current++
     clearTimeout(timer.current)
     session.current?.cancel()
     session.current = null
-  }
+  }, [])
   useEffect(
     () => () => {
       release()
       window.speechSynthesis?.cancel()
     },
-    [],
+    [release],
   )
   function fail(code: string) {
     release()
@@ -95,11 +95,11 @@ export function useVoice(
     setText(original.current)
     setState('idle')
   }
-  function speak(message: string) {
+  function speak(message: string, locale = 'en-IN') {
     if (session.current || !window.speechSynthesis) return
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(message)
-    utterance.lang = 'en-IN'
+    utterance.lang = locale
     window.speechSynthesis.speak(utterance)
   }
   return {
