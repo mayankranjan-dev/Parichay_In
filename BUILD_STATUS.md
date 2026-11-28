@@ -106,3 +106,12 @@ The final milestone adds ambiguous appointment clarification, persistence after 
 **Verification.** Backend tests passed 9/9. Browser planning, saved-routine and mobile suites passed. TypeScript, Vite and Docker builds passed. Ruff passed. Frontend lint finished with style warnings. The Vercel config passed official schema validation. Commands, observed results and limitations are recorded in [TEST_REPORT.md](TEST_REPORT.md).
 
 **Outstanding.** Real-device microphone, audio playback, mobile keyboard and native Maps testing remain. Online provider validation needs authorized access. Vercel cloud execution is unverified because deployment was deferred by request.
+
+## Final release
+
+The public repository contains the release documentation, eight-page pitch deck and 2:45 recording script. Docker compliance was pushed in `9d4e17a`, documentation in `686299b`, and the pitch and demo materials in `f43455c`. The runtime files were verified from a clean checkout of the compliance commit. Later milestones add release documents and media.
+
+- `docker-compose.yml` starts the dashboard and FastAPI on port 3000 without secrets. Home-screen assets are served by the same frontend.
+- Backend lint and nine tests passed. Frontend TypeScript, production build and all three Chromium regression scripts passed. Frontend lint reported 26 CSS warnings and 15 style suggestions. The seven browser widths had zero automated axe A/AA findings and no document overflow.
+- The Vercel CLI is logged out. Authorize the account with `npx vercel login` and complete browser sign-in or authorize the GitHub integration. A public URL and production runtime checks remain unverified.
+- The mandatory YouTube recording and signed-out playback check remain with the user. See [TEST_REPORT.md](TEST_REPORT.md) and the [final submission checklist](submission/FINAL_SUBMISSION_CHECKLIST.md).

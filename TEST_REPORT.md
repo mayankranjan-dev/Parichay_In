@@ -25,3 +25,21 @@ In `frontend/`, run `npm ci`, `npm run lint`, `npm run build`, `npx playwright i
 Real-device English and Hindi microphone accuracy, OS permissions, audible playback, soft keyboards and native Maps handoff still need manual testing. Automated callbacks test application behavior independently of speech-service availability. Physical travel, destination quality and route duration were outside the tests.
 
 The keyless path was exercised. Authorized Wispr, live Places results, online language extraction and translation were unavailable for live verification. No Vercel deployment was performed. Rate limiting uses a bounded per-worker memory cache, so limits reset on cold starts and do not span replicas.
+
+## Final release verification
+
+Checked on 28 November 2026.
+
+| Check | Result |
+| --- | --- |
+| Backend Ruff and unit tests | Ruff passed. Nine tests passed. Starlette reported its existing httpx adapter deprecation. |
+| Frontend lint and build | TypeScript and Vite production build passed. Biome reported zero errors, 26 CSS warnings and 15 style suggestions. The two non-null assertion warnings were resolved. |
+| Repository audit | Anonymous GitHub metadata confirmed the repository is public. The tracked source count was 2,866 nonblank application lines across frontend TypeScript/CSS and backend Python. Tracked files and configuration were inspected for credential patterns and local paths. No matches were found in the scanned release source. |
+| Pitch deck | PDFium rendered all eight pages. Text extraction confirmed selectable text on every page. The PDF is 2,807,271 bytes. |
+| Vercel | `npx vercel whoami` reported Logged out. GitHub exposed no existing deployments. Production checks require Vercel browser login or GitHub integration authorization. |
+
+The recording, real-device microphone, audio, keyboard, native Maps handoff and signed-out YouTube playback require manual verification. The release preserves browser dictation and typed fallback. No live provider connection was verified.
+
+The clean checkout of `9d4e17a` launched with `docker compose up --build --wait` on port 3000. The first dependency fetch hit an npm registry connection reset. The clean LF checkout passed using Docker's cached dependency layer. HTTP checks verified API health, disabled online provider capability, a valid manifest and both PNG icons.
+
+`npm test` passed against the clean-checkout containers. It covered simulated speech through the real API, typed completion, clarification, schedule review, approval, local persistence, Maps destination encoding, saved locations, and TXT import. The populated dashboard passed axe and horizontal overflow checks at 1440, 1280, 1024, 768, 430, 390 and 360 px. Backend fixtures covered PDF and DOCX. Browser installation to a home screen was not exercised on a phone.
