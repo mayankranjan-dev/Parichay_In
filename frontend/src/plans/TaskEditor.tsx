@@ -70,13 +70,14 @@ export function TaskEditor({
           No travel needed
         </label>
         <label>
-          Appointment time (optional)
+          {item.needs_time ? 'What time is the appointment?' : 'Appointment time (optional)'}
           <input
             type="time"
             value={item.appointment ?? ''}
-            onChange={(e) => edit({ appointment: e.target.value })}
+            onChange={(e) => edit({ appointment: e.target.value, needs_time: false })}
           />
         </label>
+        {item.needs_time && <button type="button" className="text-button" onClick={()=>edit({needs_time:false})}>Use flexible time</button>}
         <label>
           Requirements
           <input

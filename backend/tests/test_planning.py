@@ -43,6 +43,7 @@ class PlanningTests(unittest.TestCase):
         )
 
     def test_commands(self):
+        self.assertTrue(self.extract("visit clinic at 5")["tasks"][0]["needs_time"])
         for text, intent in [
             ("next", "next"),
             ("पूरा करो दूध", "complete"),

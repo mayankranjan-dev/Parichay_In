@@ -540,6 +540,7 @@ h3 {
   border: 1px solid var(--line);
 }
 .next-task small:last-child {
+  color: var(--ink);
   display: block;
   margin-top: 6px;
 }
@@ -788,3 +789,12 @@ h3 {
   }
 }
 .task-editor details,.routine label,.content-card>label,.translate-pane label{display:block;font-size:13px;margin:8px 0}.task-editor details{padding:0 4px 10px;border-bottom:1px solid var(--line)}summary{cursor:pointer;color:var(--terra);padding:7px 0}.task-editor details label{display:block;margin:7px 0}.task-editor details input:not([type=checkbox]),.routine input:not([type=checkbox]),.content-card>label input,.translate-pane textarea{display:block;width:100%;border:1px solid var(--line);background:var(--paper);border-radius:6px;padding:8px}.task-tools{display:flex;gap:12px;flex-wrap:wrap}.task-tools button,.task-tools select{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:6px}.routine h2:not(:first-child){margin-top:18px}.plan-warning{font-size:13px;margin:8px 0;color:#784320}.task-card small{overflow-wrap:anywhere}
+.document-import{border-top:1px solid var(--line);padding:5px 18px 9px;font-size:13px}
+.document-import label,.document-import input{display:block;width:100%;min-width:0}
+.document-import input{margin-block:8px;overflow:hidden}
+.document-import input::file-selector-button{background:var(--sand);border:0;border-radius:5px;padding:8px 12px;margin-right:8px}
+@media(max-width:620px){
+  .layout{padding-bottom:calc(16px + env(safe-area-inset-bottom));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  .nav-item{min-height:44px}.task-tools button,.remove-task,.button,.document-import summary,.task-editor summary{min-height:44px}
+  .task-editor details input:not([type=checkbox]),.transcript textarea,.add-task input,.routine input:not([type=checkbox]),.translate-pane textarea,.task-label{font-size:16px}
+}

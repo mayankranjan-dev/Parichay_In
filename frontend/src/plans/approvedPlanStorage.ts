@@ -4,6 +4,7 @@ export type ApprovedTask = {
   requirement?: string
   after?: string[]
   local?: boolean
+  needs_time?: boolean
   id: string
   label: string
   completed: boolean
@@ -56,5 +57,6 @@ export function loadApprovedPlans(): ApprovedPlan[] {
 }
 
 export function saveApprovedPlan(plan: ApprovedPlan): void {
-  localStorage.setItem(storagePrefix + plan.id, JSON.stringify(plan))
+  if (plan.tasks.length) localStorage.setItem(storagePrefix + plan.id, JSON.stringify(plan))
+  else localStorage.removeItem(storagePrefix + plan.id)
 }

@@ -51,6 +51,16 @@ def pdf(with_text):
 
 
 class Documents(TestCase):
+    def test_rate_limit(self):
+        client = TestClient(app, client=("rate-test", 50001))
+        for _ in range(30):
+            self.assertEqual(
+                client.post("/api/extract", json={"text": "next"}).status_code, 200
+            )
+        response = client.post("/api/extract", json={"text": "next"})
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.headers["Retry-After"], "60")
+
     def setUp(self):
         self.client = TestClient(app)
 

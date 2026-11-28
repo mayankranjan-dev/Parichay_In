@@ -29,6 +29,7 @@ class Task(BaseModel):
     destination: Short = ""
     appointment: str = Field(default="", pattern=r"^(?:|(?:[01]\d|2[0-3]):[0-5]\d)$")
     requirement: Short = ""
+    needs_time: bool = False
     after: list[Short] = Field(default_factory=list, max_length=40)
     local: bool = False
     completed: bool = False
@@ -90,6 +91,12 @@ def parse_task(clause: str) -> Task:
             r"\s+(?:at|by)\s*$", "", location_text[: match.start()], flags=re.IGNORECASE
         )
         break
+    if not task.appointment and re.search(
+        r"(?:\b(?:at|by)\s+\d|\d\s*(?:बजे|baje|am\b|pm\b))",
+        clause.translate(DIGITS),
+        re.IGNORECASE,
+    ):
+        task.needs_time = True
     place = PLACE.search(location_text) or HINDI_PLACE.search(location_text)
     if place:
         task.destination = place[1].strip(" ,.")[:300]
@@ -150,6 +157,8 @@ def extract(text: str, commands: bool = True) -> Review:
 
 
 def schedule(tasks: list[Task]) -> Review:
+    if any(t.needs_time and not t.appointment for t in tasks):
+        raise ValueError("Confirm the appointment time or mark the time as flexible.")
     ids = {task.id for task in tasks}
     if len(ids) != len(tasks):
         raise ValueError("Task IDs must be unique.")

@@ -88,3 +88,21 @@ The previous handler ignored the recognition error code. It also set listening i
 - Controlled speech callbacks exercised Hindi locale selection, interim transcript updates, cancel and draft restoration, retry, six distinct browser errors, finishing and success. Task editing, approval, persistence across reload and manual completion passed. Speech synthesis calls were instrumented to check playback and cancellation during recognition.
 - Physical-device verification remains open for spoken English and Hindi accuracy, real browser permission prompts, microphone sensitivity, and audible synthesis. Recognition availability and language coverage depend on the browser and its speech service.
 - `node .npm-cache/qa/meter.cjs` passed unsupported-browser recovery, nonzero Web Audio meter updates with a synthetic Chromium input, track release on cancel, reduced-motion animation suppression, and keyboard entry through the skip link. The final five-width browser run passed after correcting the skyline scaling.
+
+## Round 2 completion
+
+Updated 28 November 2026. The Round 2 workflow now connects the approved dashboard to the FastAPI planning backend.
+
+| Pushed milestone | Commit |
+| --- | --- |
+| Foundation, browser voice dashboard and terracotta navigation | `5bb9b9b` |
+| Keyless multilingual extraction and appointment scheduling | `2bd343c` |
+| Voice and typed requests, clarification, approval, persistence and Maps directions | `5b2170e` |
+| Saved places and On My Way journeys | `6f55b5a` |
+| Document review, input limits and conditional two-way translation | `687efa6` |
+
+The final milestone adds ambiguous appointment clarification, persistence after deleting the final stop, seven-width regression coverage, touch and safe-area adjustments, and same-origin Vercel service routing. The running Compose dashboard and API are available on port 3000. Optional server-side provider configuration is documented in the project context.
+
+**Verification.** Backend tests passed 9/9. Browser planning, saved-routine and mobile suites passed. TypeScript, Vite and Docker builds passed. Ruff passed. Frontend lint finished with style warnings. The Vercel config passed official schema validation. Commands, observed results and limitations are recorded in [TEST_REPORT.md](TEST_REPORT.md).
+
+**Outstanding.** Real-device microphone, audio playback, mobile keyboard and native Maps testing remain. Online provider validation needs authorized access. Vercel cloud execution is unverified because deployment was deferred by request.

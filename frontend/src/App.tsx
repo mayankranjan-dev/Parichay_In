@@ -694,15 +694,15 @@ export function App() {
             className="button primary"
             disabled={
               !dirty ||
-              !plan.tasks.length ||
               plan.tasks.some(
                 (item) =>
                   !item.label.trim() ||
+                  !!item.needs_time ||
                   (!item.local && !item.destination?.trim()),
               )
             }
             onClick={() =>
-              preview
+              !plan.tasks.length ? persist(plan, 'Empty itinerary cleared.') : preview
                 ? persist(
                     plan,
                     'Itinerary approved. Next: ' +
@@ -711,7 +711,7 @@ export function App() {
                 : void run(reviewPlan)
             }
           >
-            {preview ? 'Approve & save itinerary' : 'Review itinerary'}
+            {dirty && !plan.tasks.length ? 'Confirm empty itinerary' : preview ? 'Approve & save itinerary' : 'Review itinerary'}
           </button>
           {preview?.map((msg) => (
             <p className="plan-warning" key={msg}>
