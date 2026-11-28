@@ -1,4 +1,9 @@
 export type ApprovedTask = {
+  destination?: string
+  appointment?: string
+  requirement?: string
+  after?: string[]
+  local?: boolean
   id: string
   label: string
   completed: boolean
