@@ -6,9 +6,16 @@
 
 Newcomers often have a list of errands and appointments but still need to turn them into a route they can follow. PARICHAY In extracts a draft from speech, text, or a document, asks the user to resolve missing details, and saves the itinerary after approval.
 
-| Desktop | Mobile |
+| Desktop dashboard | Mobile dashboard |
 | --- | --- |
-| ![Desktop app with extracted errands awaiting review](docs/dashboard-desktop.jpg) | ![Mobile app showing the voice control and itinerary](docs/dashboard-mobile.jpg) |
+| <img src="docs/dashboard-desktop.jpg" width="720" alt="Desktop dashboard with the voice assistant, daily progress and next stop"> | <img src="docs/dashboard-mobile.jpg" width="230" alt="Mobile dashboard with the voice assistant and next stop"> |
+
+<details>
+<summary>See the itinerary review screen</summary>
+
+![Planning screen showing two extracted errands with editable destinations and a scheduled appointment](docs/plan-review.jpg)
+
+</details>
 
 ## What works
 
@@ -19,37 +26,48 @@ Newcomers often have a list of errands and appointments but still need to turn t
 - PDF, DOCX and UTF-8 TXT imports up to 4 MB. Scanned PDFs need OCR before import.
 - Browser home-screen shortcuts where supported. Saved plans and locations are separate on each browser profile and device.
 
-## Run with Docker
+## Run locally with Docker
 
-Install Docker Desktop or Docker Engine with the Compose plugin, then start Docker. Clone the repository and run the following commands from the project root.
+Start Docker Desktop or Docker Engine with the Compose plugin. If you already have the project open, run only the last command from the repository root.
 
 ```sh
 git clone https://github.com/mayankranjan-dev/Parichay_In.git
 cd Parichay_In
-docker compose up --build
+docker compose up --build --wait
 ```
 
-Open <http://localhost:3000>. Check <http://localhost:3000/api/health> for API health. The keyless workflow starts without an environment file or API keys. To stop the services, press Ctrl+C and run `docker compose down` from the project root.
-
-React, TypeScript, Vite and Tailwind CSS serve the dashboard. FastAPI and Pydantic handle parsing, uploads and scheduling. Nginx forwards same-origin API requests under `/api/`. Guest plans and locations use browser local storage.
-
-## Develop and test
-
-Install Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 22.12 or later. From the project root, start the backend in one terminal.
+Open [the app](http://localhost:3000). The [health endpoint](http://localhost:3000/api/health) should return `{"status":"ok"}`. Guest planning works without a `.env` file or API keys.
 
 ```sh
+docker compose logs -f       # Follow application logs
+docker compose down          # Stop the services from the repository root
+```
+
+For optional Sarvam and Supabase features, create a root `.env` from [`.env.example`](.env.example) if one does not already exist. Fill in the relevant variables below and rerun `docker compose up --build --wait`.
+
+## Run locally without Docker
+
+Install Python 3.13, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 22.12 or later. Start each service in its own terminal, beginning in the repository root.
+
+```sh
+# Terminal 1 — FastAPI on port 8000
 cd backend
 uv sync --locked
 uv run --locked uvicorn app.main:app --reload
 ```
 
 ```sh
+# Terminal 2 — Vite on port 3000
 cd frontend
 npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>. Vite forwards API requests to the backend at port 8000. Run the frontend commands in a second terminal opened at the project root.
+Open <http://localhost:3000>. Vite proxies `/api/` requests to FastAPI on port 8000. If port 3000 is already in use, start Vite with `npm run dev -- --port 3001` and open <http://localhost:3001>.
+
+For optional provider configuration, run `uv run --locked --env-file ../.env uvicorn app.main:app --reload` from `backend/`. Vite reads the root `.env` for the public Supabase settings.
+
+## Tests and build
 
 For backend checks, run `uv run ruff check app tests` and `uv run python -m unittest discover -s tests` in `backend/`. With the application running, execute `npx playwright install chromium`, `npm test`, `npm run lint` and `npm run build` in `frontend/`.
 
@@ -58,6 +76,8 @@ Run `node tests/voice.mjs` with standalone Google Chrome installed to check voic
 With a Supabase URL and publishable key included in the frontend build, run `node tests/account.mjs` to exercise account workflows against simulated Supabase responses. Use `supabase/tests/workspace_rls.sql` against a database with the workspace migration applied to verify access policies.
 
 ## Project structure
+
+React, TypeScript, Vite and Tailwind CSS serve the dashboard. FastAPI and Pydantic handle parsing, uploads and scheduling. In Docker, Nginx forwards `/api/` requests to FastAPI. Guest plans and locations use browser local storage.
 
 ```text
 Parichay_In/
@@ -111,7 +131,7 @@ Speech availability depends on browser, locale, connection and device permission
 
 Home shows the current plan's progress, next stop, recent itineraries and routine shortcuts. Use Plan to enter errands by voice, text or document, resolve missing details and approve the itinerary. Saved holds approved plans and On My Way. Settings lets you edit saved locations and explains which preferences stay on the device.
 
-Browser speech starts by default when no Sarvam key is configured. If the browser reports a speech-service network failure, try standalone Chrome on localhost or HTTPS, or type the request. To enable the Sarvam option, set `SARVAM_API_KEY` on the FastAPI server and restart it. Docker Compose reads the root .env file. For non-Docker development, run `uv run --locked --env-file ../.env uvicorn app.main:app --reload` from the backend directory to load the local provider settings. Select Sarvam in the voice provider control. It sends up to 25 seconds of audio for transcription, with a 1 MB request limit. Live Sarvam transcription, translation and synthesis returned successful responses in local verification using a short synthetic speech sample. [Sarvam Speech-to-Text REST API](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api)
+Browser speech starts by default when no Sarvam key is configured. If the browser reports a speech-service network failure, try standalone Chrome on localhost or HTTPS, or type the request. The Sarvam option sends up to 25 seconds of audio for transcription, with a 1 MB request limit. Live Sarvam transcription, translation and synthesis returned successful responses in local verification using a short synthetic speech sample. [Sarvam Speech-to-Text REST API](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api)
 
 ## Hosting and roadmap
 
