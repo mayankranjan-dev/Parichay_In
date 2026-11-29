@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import sarvam
-from .planning import Short, Task, Text, extract
+from .planning import START, Short, Task, Text, extract
 
 Intent = Literal[
     "nearby",
@@ -176,6 +176,8 @@ def local(text: str, body: AssistantRequest) -> Understanding:
     text = clean(unicodedata.normalize("NFKC", text).replace("’", "'"))
     if result := translation_fields(text):
         return result
+    if START.match(text):
+        return Understanding(intent="plan")
     if re.search(
         r"^(?:what(?:'s| is)\s+)?(?:my\s+)?next(?: scheduled)?(?: task| destination| stop)?$|^agla(?: kaam)?$|^अगला(?: काम)?$",
         text,

@@ -1,30 +1,27 @@
-<img src="frontend/src/assets/parichay-logo.png" width="120" alt="PARICHAY In logo">
-
 # PARICHAY In
 
 **Your Voice, Any City.** A voice-first companion for Indian cities and daily errands, built for the Scaler × Wispr Flow Build for Bharat hackathon.
 
 Newcomers often have a list of errands and appointments but still need to turn them into a route they can follow. PARICHAY In extracts a draft from speech, text, or a document, asks the user to resolve missing details, and saves the itinerary after approval.
 
-| Desktop dashboard | Mobile dashboard |
-| --- | --- |
-| <img src="docs/dashboard-desktop.jpg" width="720" alt="Desktop dashboard with the voice assistant, daily progress and next stop"> | <img src="docs/dashboard-mobile.jpg" width="230" alt="Mobile dashboard with the voice assistant and next stop"> |
-
-<details>
-<summary>See the itinerary review screen</summary>
-
-![Planning screen showing two extracted errands with editable destinations and a scheduled appointment](docs/plan-review.jpg)
-
-</details>
-
 ## What works
 
 - English (India) and Hindi browser dictation with a typed fallback. The local parser supports short English, Devanagari, and Romanized Hindi errands.
 - Editable destinations, times, requirements and task order. The app flags conflicts and asks for clarification before approval.
 - Google Maps search and directions handoffs. Users mark tasks complete themselves.
+- Voice plans can turn category stops into selectable mapped places and check a walking route from the preceding stop.
+- Talk can load the next destination for a driver, translate each recorded turn, and show common Hindi and Marathi ride phrases without a provider key.
 - Saved home, college and workplace locations. On My Way combines a familiar journey with up to three chosen stops.
 - PDF, DOCX and UTF-8 TXT imports up to 4 MB. Scanned PDFs need OCR before import.
 - Browser home-screen shortcuts where supported. Saved plans and locations are separate on each browser profile and device.
+
+## Try the airport journey
+
+1. On Home, say “I’m at Pune Airport and I need to go to a bank first, then buy a meal at a café within walking distance.”
+2. Choose **Choose places in Plan**, select a mapped bank, and choose from the cafés with walking routes from that bank. The app uses a 1.5 km walking limit. The bank list is ordered by straight-line distance among the mapped results returned.
+3. Review and approve the itinerary. Open **Talk to driver** at the next stop to start with the destination already filled in. Switch who is speaking to translate the driver’s reply.
+
+Place suggestions use OpenStreetMap data via Photon. Walking distances use FOSSGIS’s walking router. Suggested places reflect map coverage and service availability. Plan keeps a Google Maps link and manual destination entry available. Place lookups send the named starting point or selected mapped stop to these services. [Photon](https://github.com/komoot/photon) · [FOSSGIS routing](https://routing.openstreetmap.de/about.html)
 
 ## Run locally with Docker
 
@@ -70,6 +67,8 @@ For optional provider configuration, run `uv run --locked --env-file ../.env uvi
 ## Tests and build
 
 For backend checks, run `uv run ruff check app tests` and `uv run python -m unittest discover -s tests` in `backend/`. With the application running, execute `npx playwright install chromium`, `npm test`, `npm run lint` and `npm run build` in `frontend/`.
+
+Run `node tests/trip.mjs` for the mobile airport-to-driver workflow with repeatable place and translation fixtures. Set `QA_LIVE_PLACES=1` to use live map data, `QA_LIVE_TALK=1` to use configured Sarvam translation, and `QA_TRIP_WAV` to feed a generated PCM recording through Chromium's microphone fixture.
 
 Run `node tests/assistant.mjs` against a keyless instance to exercise automatic speech-to-action, Maps, location permission, multilingual understanding and clarification. Set `QA_URL` for a different local port. To test live Sarvam end to end, point `QA_SPEECH_FILE` at a PCM WAV containing “ATMs near airport in Pune where I am right now” followed by silence and run the same suite against the configured instance. This mode also exercises Kannada translation and synthesis. Run `node tests/voice.mjs` against a keyless instance with standalone Chrome installed to check voice feedback and provider selection. A physical microphone and audible playback require device testing.
 

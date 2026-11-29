@@ -2,6 +2,10 @@ import { guestStorage, type WorkspaceStorage } from '../account/storage'
 
 export type ApprovedTask = {
   destination?: string
+  category?: string
+  near?: string
+  travel?: '' | 'walking'
+  point?: { lat: number; lon: number } | null
   appointment?: string
   requirement?: string
   after?: string[]

@@ -42,8 +42,10 @@ try {
     console.log(width+'px populated dashboard: accessibility and page width passed')
   }
   await page.getByRole('button',{name:'Talk',exact:true}).click()
-  if(!(await (await page.request.get('/api/capabilities')).json()).language_provider){
-    await page.getByText(/Translation is unavailable/).waitFor()
+  const speech = await (await page.request.get('/api/speech/providers')).json()
+  if(!speech.sarvam && !(await (await page.request.get('/api/capabilities')).json()).language_provider){
+    await page.getByText(/Live translation is unavailable/).waitFor()
+    await page.getByRole('button', { name: 'How much is the fare?' }).waitFor()
   }
   await page.getByRole('button',{name:'Discover',exact:true}).click()
   await page.getByLabel('Find nearby').fill('Pharmacy & supplies')

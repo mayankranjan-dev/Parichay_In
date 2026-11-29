@@ -94,11 +94,11 @@ try {
     .click()
   await configured.getByRole('textbox', { name: 'Translation', exact: true }).fill('नमस्कार')
   await configured
-    .getByRole('button', { name: 'Speaker 2', exact: true })
+    .getByRole('button', { name: 'Other person is speaking', exact: true })
     .click()
   await configured.getByLabel('Original transcript').fill('धन्यवाद')
   await configured
-    .getByRole('button', { name: 'Speaker 1', exact: true })
+    .getByRole('button', { name: 'I’m speaking', exact: true })
     .click()
   assert.equal(
     await configured.getByLabel('Original transcript').inputValue(),

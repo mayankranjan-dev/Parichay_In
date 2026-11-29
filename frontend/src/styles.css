@@ -871,3 +871,41 @@ h3 {
 .assistant-reply .task-tools { gap: 8px; align-items: center; }
 .assistant-reply .task-tools + .task-tools { margin-top: 8px; }
 .clear-conversation { margin-top: 8px; }
+.place-options {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin: 8px 0;
+  padding: 12px;
+}
+.place-options h3 { margin: 0; font-size: .95rem; }
+.place-options p { margin: 4px 0 8px; font-size: .85rem; }
+.place-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 6px 0;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  text-align: start;
+}
+.place-choice small { display: block; font-size: .75rem; }
+.place-choice span:last-child { text-align: end; }
+.place-choice[aria-pressed="true"] { border-color: var(--terra); outline: 1px solid var(--terra); }
+.place-actions, .trip-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.place-attribution { display: block; margin-top: 8px; }
+.place-attribution a { text-decoration: underline; }
+.place-anchor input { width: 100%; min-height: 40px; }
+.task-editor .place-anchor { border-bottom: 0; padding-bottom: 0; }
+.ride-destination, .ride-phrases { margin: 12px 0; }
+.ride-destination strong { display: block; }
+.talk-capture { margin: 12px 0; }
+.talk-capture .primary { min-height: 48px; }
+.translate-pane .talk-result textarea { min-height: 96px; font-size: clamp(1.25rem, 4vw, 1.75rem); }
+.translate-pane .speaker-controls button { width: 100%; min-height: 48px; }
+.content-card.translate-pane > label.talk-option { display: flex; align-items: center; gap: 8px; }
+.content-card.translate-pane > label.talk-option input { width: auto; margin: 0; }

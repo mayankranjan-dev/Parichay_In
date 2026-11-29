@@ -1,4 +1,5 @@
 import type { ApprovedTask } from './approvedPlanStorage'
+import { PlaceOptions } from './PlaceOptions'
 interface Props {
   item: ApprovedTask
   index: number
@@ -7,6 +8,8 @@ interface Props {
   move: (by: number) => void
   remove: () => void
   complete: () => void
+  city: string
+  showOptions: boolean
 }
 export function TaskEditor({
   item,
@@ -16,6 +19,8 @@ export function TaskEditor({
   move,
   remove,
   complete,
+  city,
+  showOptions,
 }: Props) {
   return (
     <article className="task-editor">
@@ -49,8 +54,11 @@ export function TaskEditor({
           ×
         </button>
       </div>
-      <details open={!item.completed}>
-        <summary>Stop details & order</summary>
+      {showOptions && item.category && !item.local && !item.completed && (
+        <PlaceOptions item={item} tasks={tasks} city={city} onSelect={edit} />
+      )}
+      <details open={!item.completed && !item.category}>
+        <summary>{item.category ? 'Edit stop or enter a place' : 'Stop details & order'}</summary>
         <label>
           Destination{' '}
           <input
@@ -58,14 +66,14 @@ export function TaskEditor({
             maxLength={300}
             disabled={item.local}
             placeholder="Which place or address?"
-            onChange={(e) => edit({ destination: e.target.value })}
+            onChange={(e) => edit({ destination: e.target.value, point: null })}
           />
         </label>
         <label>
           <input
             type="checkbox"
             checked={!!item.local}
-            onChange={(e) => edit({ local: e.target.checked, destination: '' })}
+            onChange={(e) => edit({ local: e.target.checked, destination: '', point: null })}
           />{' '}
           No travel needed
         </label>

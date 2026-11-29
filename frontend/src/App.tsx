@@ -25,6 +25,7 @@ import {
   loadApprovedPlans,
   saveApprovedPlan,
   type ApprovedPlan,
+  type ApprovedTask,
 } from './plans/approvedPlanStorage'
 import logo from './assets/parichay-logo.png'
 
@@ -93,6 +94,7 @@ export function App({
   revision?: number
 }) {
   const [section, setSection] = useState(currentSection)
+  const [driverDestination, setDriverDestination] = useState('')
   const [city, setCity] = useState(() =>
     readPreference(storage, 'city', 'New Delhi'),
   )
@@ -199,6 +201,7 @@ export function App({
     if (sectionPath(value) !== window.location.pathname)
       history.pushState(null, '', sectionPath(value))
     setSection(value)
+    if (value !== 'Talk') setDriverDestination('')
     setNotice('')
     if (anchor)
       requestAnimationFrame(() =>
@@ -246,6 +249,29 @@ export function App({
     setPlan(updated)
     setDirty(true)
     setPreview(null)
+  }
+  function editStop(item: ApprovedTask, changes: Partial<ApprovedTask>) {
+    const destinationChanged =
+      (changes.destination !== undefined &&
+        changes.destination !== item.destination) ||
+      (changes.point !== undefined &&
+        (changes.point?.lat !== item.point?.lat ||
+          changes.point?.lon !== item.point?.lon))
+    updatePlan({
+      ...plan,
+      tasks: plan.tasks.map((stop) => {
+        if (stop.id === item.id) return { ...stop, ...changes }
+        if (
+          destinationChanged &&
+          stop.point &&
+          !stop.near &&
+          !stop.completed &&
+          stop.after?.includes(item.id)
+        )
+          return { ...stop, destination: '', point: null }
+        return stop
+      }),
+    })
   }
   function persist(updated: ApprovedPlan, message: string) {
     try {
@@ -322,10 +348,17 @@ export function App({
     }
     if (plan.tasks.length + review.tasks.length > 40)
       throw new Error('A plan can contain up to 40 tasks.')
-    changeSection('Plan')
+    changeSection(
+      'Plan',
+      review.tasks.some((item) => item.category)
+        ? 'itinerary-title'
+        : undefined,
+    )
     updatePlan({ ...plan, tasks: [...plan.tasks, ...review.tasks] })
     setNotice(
-      'Review each stop, confirm its destination or choose No travel needed.',
+      review.tasks.some((item) => item.category)
+        ? 'Choose a place for each stop, then review and approve.'
+        : 'Review each stop, confirm its destination or choose No travel needed.',
     )
   }
   async function run(action: () => Promise<void>) {
@@ -347,8 +380,20 @@ export function App({
     setNotice('Review the order and any warnings, then approve.')
   }
   function navigate() {
-    if (next?.destination && !dirty)
-      window.open(maps(next.destination), '_blank', 'noopener,noreferrer')
+    if (!next?.destination || dirty) return
+    const destination = next.point
+      ? `${next.point.lat},${next.point.lon}`
+      : next.destination
+    window.open(
+      maps(destination, false, '', [], next.travel || undefined),
+      '_blank',
+      'noopener,noreferrer',
+    )
+  }
+  function talkToDriver() {
+    if (!next?.destination || dirty) return
+    setDriverDestination(next.destination)
+    changeSection('Talk')
   }
   return (
     <div className="app-shell">
@@ -695,7 +740,9 @@ export function App({
                             setTranscript('')
                           }}
                         >
-                          Review draft in Plan
+                          {reply.tasks.some((item) => item.category)
+                            ? 'Choose places in Plan'
+                            : 'Review draft in Plan'}
                         </button>
                       )}
                       {reply.complete && (
@@ -875,7 +922,11 @@ export function App({
             </>
           )}
           {section === 'Talk' && (
-            <Translation available={provider} capabilities={speech} />
+            <Translation
+              available={provider}
+              capabilities={speech}
+              destination={driverDestination}
+            />
           )}
           {section === 'Discover' && (
             <section className="content-card">
@@ -1104,13 +1155,22 @@ export function App({
                     : 'No stops planned. Add an errand to get started.')}
               </p>
               {next?.destination && !dirty && (
-                <button
-                  type="button"
-                  className="button secondary"
-                  onClick={navigate}
-                >
-                  Open directions
-                </button>
+                <div className="task-tools trip-actions">
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={navigate}
+                  >
+                    Open directions
+                  </button>
+                  <button
+                    type="button"
+                    className="button secondary"
+                    onClick={talkToDriver}
+                  >
+                    Talk to driver
+                  </button>
+                </div>
               )}
             </div>
             <button
@@ -1151,7 +1211,7 @@ export function App({
               <div>
                 <h2 id="itinerary-title">Today’s itinerary</h2>
                 <p>
-                  {city} ·{' '}
+                  {plan.tasks.find((item) => item.near)?.near || city} ·{' '}
                   {new Intl.DateTimeFormat('en-IN', {
                     day: 'numeric',
                     month: 'short',
@@ -1176,15 +1236,10 @@ export function App({
                   item={item}
                   index={index}
                   tasks={plan.tasks}
+                  city={city}
+                  showOptions={dirty}
                   complete={() => complete(item.id)}
-                  edit={(changes) =>
-                    updatePlan({
-                      ...plan,
-                      tasks: plan.tasks.map((t) =>
-                        t.id === item.id ? { ...t, ...changes } : t,
-                      ),
-                    })
-                  }
+                  edit={(changes) => editStop(item, changes)}
                   move={(by) => {
                     const tasks = plan.tasks.slice()
                     tasks.splice(index, 1)
@@ -1295,6 +1350,15 @@ export function App({
                 Open directions
               </button>
               <small>Confirm your destination in Maps.</small>
+              {next?.destination && !dirty && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={talkToDriver}
+                >
+                  Talk to driver
+                </button>
+              )}
             </div>
           </aside>
         )}

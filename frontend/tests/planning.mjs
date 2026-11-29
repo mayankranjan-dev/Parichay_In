@@ -3,6 +3,9 @@ import { chromium } from 'playwright'
 const browser = await chromium.launch({ channel: 'chromium' })
 try {
   const page = await browser.newPage()
+  await page.route('**/api/speech/providers', (route) =>
+    route.fulfill({ json: { sarvam: false, transcription: [], translation: [], synthesis: [] } }),
+  )
   await page.addInitScript(() => {
     window.SpeechRecognition = class {
       start() {

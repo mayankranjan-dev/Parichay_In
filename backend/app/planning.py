@@ -21,12 +21,23 @@ class RequestText(BaseModel):
     use_ai: bool = False
 
 
+class Point(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
 class Task(BaseModel):
     id: str = Field(default_factory=lambda: uuid4().hex, min_length=1, max_length=80)
     label: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)
     ]
     destination: Short = ""
+    category: Literal[
+        "", "bank", "cafe", "atm", "pharmacy", "restaurant", "grocery", "hospital"
+    ] = ""
+    near: Short = ""
+    travel: Literal["", "walking"] = ""
+    point: Point | None = None
     appointment: str = Field(default="", pattern=r"^(?:|(?:[01]\d|2[0-3]):[0-5]\d)$")
     requirement: Short = ""
     needs_time: bool = False
@@ -56,6 +67,76 @@ SPLIT = re.compile(
 )
 PLACE = re.compile(r"(?:\b(?:from|at|to|near|in)\s+)(?!\d)(.+)$", re.IGNORECASE)
 HINDI_PLACE = re.compile(r"^(.+?)\s+(?:से|पर|में|se|par|mein|me)\s+", re.IGNORECASE)
+START = re.compile(
+    r"^(?:(?:right now |currently )?i(?: am|'m) (?:currently )?(?:at|near|in)|"
+    r"(?:i(?: am|'m) )?starting (?:at|from))\s+(.+?)"
+    r"(?:\s*[,.;]\s*(?:and\s+)?|\s+(?:and(?: then)?|then)\s+)"
+    r"(?=(?:i\b|please\b|plan\b|go\b|visit\b|buy\b|find\b|need\b|stop\b|first\b))",
+    re.IGNORECASE,
+)
+GENERIC_PLACE = {
+    "bank": "bank",
+    "cafe": "cafe",
+    "cafés": "cafe",
+    "cafes": "cafe",
+    "café": "cafe",
+    "coffee shop": "cafe",
+    "atm": "atm",
+    "pharmacy": "pharmacy",
+    "chemist": "pharmacy",
+    "restaurant": "restaurant",
+    "grocery store": "grocery",
+    "supermarket": "grocery",
+    "hospital": "hospital",
+}
+WALK = re.compile(
+    r"\s+(?:within|in)\s+walking distance(?:\s+(?:of|from)\s+(.+))?$|\s+(?:on foot|by walking)$",
+    re.IGNORECASE,
+)
+TASK_LEAD = re.compile(
+    r"^(?:(?:i (?:need|want) to|need to|please|first)\s+)+", re.IGNORECASE
+)
+
+
+def apply_place(task: Task, value: str) -> None:
+    value = value.strip(" ,.")
+    if walking := WALK.search(value):
+        task.travel = "walking"
+        task.near = (walking[1] or "")[:300]
+        value = value[: walking.start()]
+    item, _, anchor = (
+        re.split(r"(\s+near\s+)", value, maxsplit=1, flags=re.IGNORECASE)
+        if re.search(r"\s+near\s+", value, re.IGNORECASE)
+        else (value, "", "")
+    )
+    item = re.sub(
+        r"^(?:(?:a|an|the|nearest|closest|nearby)\s+)+|\s+(?:first|next|afterwards?)$",
+        "",
+        item,
+        flags=re.IGNORECASE,
+    )
+    if kind := GENERIC_PLACE.get(item.casefold()):
+        task.category = kind
+        task.near = (task.near or anchor)[:300]
+        action = re.split(
+            r"\s+(?:at|from|near|to|in)\s+",
+            TASK_LEAD.sub("", task.label),
+            maxsplit=1,
+            flags=re.IGNORECASE,
+        )[0]
+        useful_action = re.match(
+            r"^(?:buy|get|pick up|withdraw|deposit|collect|eat|have)\b",
+            action,
+            re.IGNORECASE,
+        )
+        task.label = (
+            action[:1].upper() + action[1:]
+            if useful_action
+            and action.casefold() not in ("get", "buy", "collect", "have", "eat")
+            else f"Visit {'an' if kind == 'atm' else 'a'} {item}"
+        )
+        return
+    task.destination = value[:300]
 
 
 def parse_task(clause: str) -> Task:
@@ -97,9 +178,14 @@ def parse_task(clause: str) -> Task:
         re.IGNORECASE,
     ):
         task.needs_time = True
+    location_text = TASK_LEAD.sub("", location_text)
     place = PLACE.search(location_text) or HINDI_PLACE.search(location_text)
     if place:
-        task.destination = place[1].strip(" ,.")[:300]
+        apply_place(task, place[1])
+    elif direct := re.fullmatch(
+        r"(?:visit|find|stop by)\s+(.+)", location_text, re.IGNORECASE
+    ):
+        apply_place(task, direct[1])
     return task
 
 
@@ -123,7 +209,12 @@ def extract(text: str, commands: bool = True) -> Review:
         )
         if nearby:
             return Review(intent="nearby", query=nearby[1])
+    start = ""
+    if origin := START.match(text.replace("’", "'")):
+        start = origin[1].strip()[:300]
+        text = text[origin.end() :]
     tasks = []
+    originals = []
     for phrase in SPLIT.split(text):
         phrase = phrase.strip(" ,.")
         if not phrase:
@@ -137,25 +228,37 @@ def extract(text: str, commands: bool = True) -> Review:
                 first, second = second, first
             second.after.append(first.id)
             tasks.extend([first, second])
+            originals.extend(
+                [pair[0], pair[2]]
+                if pair[1].lower() == "before"
+                else [pair[2], pair[0]]
+            )
         else:
             tasks.append(parse_task(phrase))
+            originals.append(phrase)
     if not 1 <= len(tasks) <= 40:
         raise ValueError("Provide between 1 and 40 short errands.")
     # Explicit sequential connectors preserve their adjacent task relationship.
-    for previous, current in itertools.pairwise(tasks):
+    for (previous, previous_text), (current, current_text) in itertools.pairwise(
+        zip(tasks, originals, strict=True)
+    ):
         connector = r"and then|then|phir|fir|फिर"
-        if re.search(r"\bafterwards?$", current.label, re.IGNORECASE):
+        if re.search(r"\bafterwards?$", current_text, re.IGNORECASE):
             connector += "|and"
         transition = (
-            re.escape(previous.label)
+            re.escape(previous_text)
             + rf"\s*[,;]?\s*(?:{connector})\s+"
-            + re.escape(current.label)
+            + re.escape(current_text)
         )
         if (
             re.search(transition, text, re.IGNORECASE)
             and previous.id not in current.after
         ):
             current.after.append(previous.id)
+    if start:
+        for task in tasks:
+            if task.category and not (task.near or task.after):
+                task.near = start
     return Review(tasks=tasks)
 
 
