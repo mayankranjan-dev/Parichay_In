@@ -33,6 +33,7 @@ try {
   const rows = new Map([
     ['parichay-in:places:v1', JSON.stringify({ Home: 'Account fixture' })],
   ])
+  let cloudUnavailable = false
   await page.route('**/auth/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname
     if (path.endsWith('/token')) return route.fulfill({ json: session })
@@ -46,6 +47,7 @@ try {
     })
   })
   await page.route('**/rest/v1/workspace_entries*', async (route) => {
+    if (cloudUnavailable) return route.fulfill({ status: 503, json: {} })
     if (route.request().method() === 'POST') {
       const row = route.request().postDataJSON()
       assert.equal(row.user_id, user.id)
@@ -125,6 +127,22 @@ try {
     await page.getByLabel('Home', { exact: true }).inputValue(),
     'Account fixture',
   )
+  cloudUnavailable = true
+  await page.reload()
+  await page.getByRole('button', { name: 'Retry loading' }).waitFor()
+  await page.getByRole('button', { name: 'Continue as guest' }).click()
+  assert.equal(
+    await page.getByLabel('Home', { exact: true }).inputValue(),
+    'Guest fixture',
+  )
+  cloudUnavailable = false
+  await open()
+  await modal.getByRole('button', { name: 'Resume account workspace' }).click()
+  await page.getByRole('button', { name: 'Import guest plans' }).waitFor()
+  assert.equal(
+    await page.getByLabel('Home', { exact: true }).inputValue(),
+    'Account fixture',
+  )
   await open()
   await modal.getByRole('button', { name: 'Log out' }).click()
   await page.getByRole('button', { name: 'Clear guest data' }).waitFor()
@@ -133,7 +151,7 @@ try {
     'Guest fixture',
   )
   console.log(
-    'Mocked Supabase signup, login, session restoration, consented import, sync and logout passed.',
+    'Mocked Supabase signup, login, session restoration, consented import, sync, outage fallback and logout passed.',
   )
 } finally {
   await browser.close()

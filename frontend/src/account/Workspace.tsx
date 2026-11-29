@@ -11,6 +11,7 @@ import { guestStorage, isWorkspaceKey, type WorkspaceStorage } from './storage'
 
 export function Workspace() {
   const [session, setSession] = useState<Session | null>(null)
+  const [guestMode, setGuestMode] = useState(false)
   const [open, setOpen] = useState(false)
   const [recovery, setRecovery] = useState(false)
   useEffect(() => {
@@ -20,7 +21,10 @@ export function Workspace() {
         setRecovery(true)
         setOpen(true)
       }
-      if (event === 'SIGNED_OUT') setRecovery(false)
+      if (event === 'SIGNED_OUT') {
+        setRecovery(false)
+        setGuestMode(false)
+      }
     })
     return () => subscription?.data.subscription.unsubscribe()
   }, [])
@@ -31,11 +35,12 @@ export function Workspace() {
   }, [open])
   return (
     <>
-      {session ? (
+      {session && !guestMode ? (
         <CloudWorkspace
           key={session.user.id}
           session={session}
           openAccount={() => setOpen(true)}
+          continueAsGuest={() => setGuestMode(true)}
         />
       ) : (
         <App
@@ -70,6 +75,18 @@ export function Workspace() {
             }}
           />
         )}
+        {guestMode && session && !recovery && (
+          <button
+            className="text-button"
+            type="button"
+            onClick={() => {
+              setGuestMode(false)
+              setOpen(false)
+            }}
+          >
+            Resume account workspace
+          </button>
+        )}
       </dialog>
     </>
   )
@@ -78,9 +95,11 @@ export function Workspace() {
 function CloudWorkspace({
   session,
   openAccount,
+  continueAsGuest,
 }: {
   session: Session
   openAccount: () => void
+  continueAsGuest: () => void
 }) {
   const userId = session.user.id
   const values = useRef(new Map<string, string>())
@@ -219,6 +238,9 @@ function CloudWorkspace({
         )}
         <button className="text-button" type="button" onClick={openAccount}>
           Open account
+        </button>
+        <button className="text-button" type="button" onClick={continueAsGuest}>
+          Continue as guest
         </button>
       </main>
     )
