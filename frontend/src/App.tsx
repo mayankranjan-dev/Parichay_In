@@ -1,3 +1,14 @@
+import {
+  guestStorage,
+  isWorkspaceKey,
+  type WorkspaceStorage,
+} from './account/storage'
+import {
+  defaultSpeech,
+  languages,
+  type SpeechCapabilities,
+} from './voice/capabilities'
+import { Playback } from './voice/Playback'
 import { sarvamSpeech } from './voice/sarvam'
 import { Translation } from './components/Translation'
 import { Routines } from './plans/Routines'
@@ -5,7 +16,7 @@ import { api, post, maps, type Review } from './plans/api'
 import { TaskEditor } from './plans/TaskEditor'
 import { Waveform } from './components/Waveform'
 import { browserSpeech, inputLanguages } from './voice/provider'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './components/Icon'
 import { Skyline } from './components/Skyline'
 import { useVoice } from './voice/useVoice'
@@ -55,22 +66,40 @@ const quickActions = [
   },
 ]
 
-function readPreference(key: string, fallback: string) {
+function readPreference(
+  storage: WorkspaceStorage,
+  key: string,
+  fallback: string,
+) {
   try {
-    return localStorage.getItem('parichay-in:' + key) || fallback
+    return storage.getItem('parichay-in:' + key) || fallback
   } catch {
     return fallback
   }
 }
 
-export function App() {
+export function App({
+  storage,
+  openAccount,
+  displayName,
+  accountTools,
+  revision = 0,
+}: {
+  storage: WorkspaceStorage
+  openAccount: () => void
+  displayName?: string
+  accountTools?: ReactNode
+  revision?: number
+}) {
   const [section, setSection] = useState(currentSection)
-  const [city, setCity] = useState(() => readPreference('city', 'New Delhi'))
+  const [city, setCity] = useState(() =>
+    readPreference(storage, 'city', 'New Delhi'),
+  )
   const [transcript, setTranscript] = useState('')
   const [notice, setNotice] = useState('')
   const [plans, setPlans] = useState<ApprovedPlan[]>(() => {
     try {
-      return loadApprovedPlans()
+      return loadApprovedPlans(storage)
     } catch {
       return []
     }
@@ -81,7 +110,7 @@ export function App() {
   const [dirty, setDirty] = useState(false)
   const [task, setTask] = useState('')
   const [language, setLanguage] = useState(() =>
-    readPreference('language', inputLanguages[0].code),
+    readPreference(storage, 'language', inputLanguages[0].code),
   )
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<string[] | null>(null)
@@ -94,13 +123,24 @@ export function App() {
       .then((data) => setProvider(data.language_provider))
       .catch(() => {})
   }, [])
-  const [sarvam, setSarvam] = useState(false)
+  const [speech, setSpeech] = useState(defaultSpeech)
+  const sarvam = speech.sarvam
   const [engine, setEngine] = useState('browser')
   useEffect(() => {
-    api<{ sarvam: boolean }>('speech/providers')
-      .then((data) => setSarvam(data.sarvam))
+    api<SpeechCapabilities>('speech/providers')
+      .then((data) => {
+        setSpeech({ ...defaultSpeech, ...data })
+        if (data.sarvam) setEngine('sarvam')
+      })
       .catch(() => {})
   }, [])
+  const didImport = useRef(revision)
+  useEffect(() => {
+    if (didImport.current !== revision) {
+      didImport.current = revision
+      setPlans(loadApprovedPlans(storage))
+    }
+  }, [revision, storage])
   const voice = useVoice(
     transcript,
     setTranscript,
@@ -136,12 +176,12 @@ export function App() {
   }, [section])
   useEffect(() => {
     try {
-      localStorage.setItem('parichay-in:city', city)
-      localStorage.setItem('parichay-in:language', language)
+      storage.setItem('parichay-in:city', city)
+      storage.setItem('parichay-in:language', language)
     } catch {
       /* Preferences remain usable for this visit. */
     }
-  }, [city, language])
+  }, [city, language, storage])
   function changeSection(value: string, anchor?: string) {
     if (voice.active) voice.cancel()
     if (sectionPath(value) !== window.location.pathname)
@@ -161,8 +201,8 @@ export function App() {
   }
   function persist(updated: ApprovedPlan, message: string) {
     try {
-      saveApprovedPlan(updated)
-      setPlans(loadApprovedPlans())
+      saveApprovedPlan(updated, storage)
+      setPlans(loadApprovedPlans(storage))
       setPlan(updated)
       setDirty(false)
       setPreview(null)
@@ -303,18 +343,23 @@ export function App() {
                 disabled={voice.active}
                 onChange={(event) => setLanguage(event.target.value)}
               >
-                {inputLanguages.map((item) => (
-                  <option key={item.code} value={item.code}>
-                    {item.label}
-                  </option>
-                ))}
+                {(engine === 'sarvam' ? languages : inputLanguages).map(
+                  (item) => (
+                    <option key={item.code} value={item.code}>
+                      {item.label}
+                    </option>
+                  ),
+                )}
               </select>
             </label>
             <button
               type="button"
               className="profile icon-button"
               aria-label="Profile settings"
-              onClick={() => changeSection('Settings')}
+              onClick={() => {
+                if (voice.active) voice.cancel()
+                openAccount()
+              }}
             >
               <Icon name="user" />
             </button>
@@ -359,13 +404,20 @@ export function App() {
                 timeZone: 'Asia/Kolkata',
               }).format(new Date())}
             </p>
-            <h1>{section === 'Home' ? 'Namaste, ' + city : section}</h1>
+            <h1>
+              {section === 'Home'
+                ? 'Namaste, ' + (displayName || city)
+                : section}
+            </h1>
           </div>
           {['Home', 'Plan'].includes(section) && (
             <>
               <section className="voice-section" aria-label="Voice request">
                 {section === 'Plan' && (
-                  <fieldset className="input-switch" aria-label="Request format">
+                  <fieldset
+                    className="input-switch"
+                    aria-label="Request format"
+                  >
                     {['Voice', 'Text', 'Document'].map((option) => (
                       <button
                         key={option}
@@ -428,7 +480,9 @@ export function App() {
                       )}
                     </div>
                     <span className="studio-language">
-                      {language === 'hi-IN' ? 'हिन्दी' : 'English'} ·{' '}
+                      {languages.find((item) => item.code === language)
+                        ?.label ?? 'English'}{' '}
+                      ·{' '}
                       {engine === 'sarvam'
                         ? 'Sarvam transcription'
                         : 'Browser speech'}
@@ -437,7 +491,17 @@ export function App() {
                         <select
                           value={engine}
                           disabled={voice.active}
-                          onChange={(event) => setEngine(event.target.value)}
+                          onChange={(event) => {
+                            const provider = event.target.value
+                            setEngine(provider)
+                            if (
+                              provider === 'browser' &&
+                              !inputLanguages.some(
+                                (item) => item.code === language,
+                              )
+                            )
+                              setLanguage('en-IN')
+                          }}
                         >
                           <option value="browser">Browser speech</option>
                           <option value="sarvam" disabled={!sarvam}>
@@ -465,7 +529,7 @@ export function App() {
                       receive(
                         await post<Review>('extract', {
                           text: transcript,
-                          language,
+                          language: language === 'hi-IN' ? 'hi-IN' : 'en-IN',
                           use_ai: useAI,
                         }),
                       )
@@ -592,7 +656,9 @@ export function App() {
               )}
             </>
           )}
-          {section === 'Talk' && <Translation available={provider} />}
+          {section === 'Talk' && (
+            <Translation available={provider} capabilities={speech} />
+          )}
           {section === 'Discover' && (
             <section className="content-card">
               <Icon name="discover" size={32} />
@@ -681,6 +747,7 @@ export function App() {
           )}
           {(section === 'Saved' || section === 'Settings') && (
             <Routines
+              storage={storage}
               mode={section === 'Saved' ? 'journey' : 'locations'}
               editLocations={() => changeSection('Settings')}
               stops={
@@ -708,8 +775,39 @@ export function App() {
               </p>
               <h2>Account</h2>
               <p>
-                Account sign-in is planned. This device stores your settings.
+                Manage login, recovery and profile details from your account.
               </p>
+              <button
+                type="button"
+                className="text-button"
+                onClick={openAccount}
+              >
+                Manage account
+              </button>
+              {accountTools}
+              {storage === guestStorage && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        'Delete guest plans, saved locations and preferences from this browser?',
+                      )
+                    )
+                      return
+                    try {
+                      for (const key of storage.keys().filter(isWorkspaceKey))
+                        storage.removeItem(key)
+                      window.location.reload()
+                    } catch {
+                      setNotice('The browser could not clear guest data.')
+                    }
+                  }}
+                >
+                  Clear guest data
+                </button>
+              )}
             </section>
           )}
           {section === 'Saved' && (
@@ -747,16 +845,15 @@ export function App() {
           )}
           <p className="notice" role="status">
             {notice}{' '}
-            {notice && window.speechSynthesis && (
-              <button
-                type="button"
-                disabled={voice.active}
-                onClick={() => voice.speak(notice)}
-              >
-                Read aloud
-              </button>
-            )}
           </p>
+          {notice && (
+            <Playback
+              text={notice}
+              language="en-IN"
+              cloud={sarvam}
+              disabled={voice.active}
+            />
+          )}
         </main>
         {section === 'Home' && (
           <aside className="itinerary overview" aria-labelledby="today-title">

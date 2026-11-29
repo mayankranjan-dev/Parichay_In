@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright'
+
+const base = process.env.QA_URL || 'http://localhost:3000'
+const browser = await chromium.launch({ channel: 'chromium' })
+try {
+  const page = await browser.newPage()
+  const user = {
+    id: '11111111-1111-4111-8111-111111111111',
+    aud: 'authenticated',
+    email: 'fixture@example.com',
+    role: 'authenticated',
+    user_metadata: { display_name: 'QA Fixture' },
+    app_metadata: {},
+  }
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: user.id,
+      role: 'authenticated',
+      exp: Math.floor(Date.now() / 1000) + 3600,
+    }),
+  ).toString('base64url')
+  const session = {
+    access_token: 'eyJhbGciOiJIUzI1NiJ9.' + payload + '.fixture',
+    token_type: 'bearer',
+    expires_in: 3600,
+    refresh_token: 'fixture',
+    user,
+  }
+  const rows = new Map([
+    ['parichay-in:places:v1', JSON.stringify({ Home: 'Account fixture' })],
+  ])
+  await page.route('**/auth/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path.endsWith('/token')) return route.fulfill({ json: session })
+    if (path.endsWith('/signup')) return route.fulfill({ json: { user } })
+    if (path.endsWith('/recover')) return route.fulfill({ json: {} })
+    if (path.endsWith('/logout')) return route.fulfill({ status: 204 })
+    if (path.endsWith('/user')) return route.fulfill({ json: user })
+    return route.fulfill({
+      status: 404,
+      json: { message: 'Unknown test route' },
+    })
+  })
+  await page.route('**/rest/v1/workspace_entries*', async (route) => {
+    if (route.request().method() === 'POST') {
+      const row = route.request().postDataJSON()
+      assert.equal(row.user_id, user.id)
+      rows.set(row.entry_key, row.value)
+      return route.fulfill({ status: 201 })
+    }
+    return route.fulfill({
+      json: [...rows].map(([entry_key, value]) => ({ entry_key, value })),
+    })
+  })
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('fixture-guest')) {
+      localStorage.setItem('fixture-guest', 'set')
+      localStorage.setItem(
+        'parichay-in:places:v1',
+        JSON.stringify({ Home: 'Guest fixture' }),
+      )
+      localStorage.setItem(
+        'parichay-in:approved-plans:v1:guest-fixture',
+        JSON.stringify({
+          id: 'guest-fixture',
+          tasks: [
+            {
+              id: 'task',
+              label: 'Guest parcel',
+              local: true,
+              completed: false,
+            },
+          ],
+        }),
+      )
+    }
+  })
+  await page.goto(new URL('/settings', base).href)
+  const open = () =>
+    page.getByRole('button', { name: 'Profile settings' }).click()
+  await open()
+  const modal = page.getByRole('dialog')
+  await modal.getByRole('button', { name: 'Sign up', exact: true }).click()
+  await modal.getByLabel('Email').fill(user.email)
+  await modal.getByLabel('Password', { exact: true }).fill('fixture-password')
+  await modal.getByRole('button', { name: 'Create account' }).click()
+  await modal.getByText(/check your inbox/).waitFor()
+  await modal.getByRole('button', { name: 'Log in', exact: true }).click()
+  await modal.getByLabel('Password', { exact: true }).fill('fixture-password')
+  await modal.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await page
+    .getByRole('button', { name: 'Import guest plans', exact: true })
+    .waitFor()
+  assert.equal(
+    await page.getByLabel('Home', { exact: true }).inputValue(),
+    'Account fixture',
+  )
+  assert(!rows.has('parichay-in:approved-plans:v1:guest-fixture'))
+  await page
+    .getByRole('button', { name: 'Import guest plans', exact: true })
+    .click()
+  await page.getByRole('button', { name: 'Confirm guest plan import' }).click()
+  await page.waitForFunction(() =>
+    document.body.textContent.includes('Account workspace synced.'),
+  )
+  assert(rows.has('parichay-in:approved-plans:v1:guest-fixture'))
+  await page.reload()
+  await page
+    .getByRole('button', { name: 'Import guest plans', exact: true })
+    .waitFor()
+  assert.equal(
+    await page.getByLabel('Home', { exact: true }).inputValue(),
+    'Account fixture',
+  )
+  await open()
+  await modal.getByRole('button', { name: 'Log out' }).click()
+  await page.getByRole('button', { name: 'Clear guest data' }).waitFor()
+  assert.equal(
+    await page.getByLabel('Home', { exact: true }).inputValue(),
+    'Guest fixture',
+  )
+  console.log(
+    'Mocked Supabase signup, login, session restoration, consented import, sync and logout passed.',
+  )
+} finally {
+  await browser.close()
+}

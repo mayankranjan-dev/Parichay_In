@@ -1,3 +1,5 @@
+import { guestStorage, type WorkspaceStorage } from '../account/storage'
+
 export type ApprovedTask = {
   destination?: string
   appointment?: string
@@ -40,11 +42,13 @@ function isApprovedPlan(value: unknown): value is ApprovedPlan {
   )
 }
 
-export function loadApprovedPlans(): ApprovedPlan[] {
+export function loadApprovedPlans(
+  storage: WorkspaceStorage = guestStorage,
+): ApprovedPlan[] {
   const plans: ApprovedPlan[] = []
-  for (const key of Object.keys(localStorage)) {
+  for (const key of storage.keys()) {
     if (!key.startsWith(storagePrefix)) continue
-    const stored = localStorage.getItem(key)
+    const stored = storage.getItem(key)
     if (stored === null) continue
 
     try {
@@ -58,11 +62,14 @@ export function loadApprovedPlans(): ApprovedPlan[] {
   return plans.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
 }
 
-export function saveApprovedPlan(plan: ApprovedPlan): void {
+export function saveApprovedPlan(
+  plan: ApprovedPlan,
+  storage: WorkspaceStorage = guestStorage,
+): void {
   if (plan.tasks.length)
-    localStorage.setItem(
+    storage.setItem(
       storagePrefix + plan.id,
       JSON.stringify({ ...plan, savedAt: Date.now() }),
     )
-  else localStorage.removeItem(storagePrefix + plan.id)
+  else storage.removeItem(storagePrefix + plan.id)
 }

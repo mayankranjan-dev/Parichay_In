@@ -49,7 +49,8 @@ export const sarvamSpeech: SpeechProvider = {
           }
           try {
             const result = await api<{ text: string }>(
-              'speech/transcribe?language=' + encodeURIComponent(language),
+              'speech/transcribe?codemix=true&language=' +
+                encodeURIComponent(language),
               {
                 method: 'POST',
                 headers: { 'Content-Type': mimeType },
