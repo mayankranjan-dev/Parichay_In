@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
+import { mkdir } from 'node:fs/promises'
+import AxeBuilder from '@axe-core/playwright'
 import { chromium } from 'playwright'
 
 const base = process.env.QA_URL || 'http://localhost:3000'
 const browser = await chromium.launch({ channel: 'chromium' })
 try {
-  const page = await browser.newPage()
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const page = await context.newPage()
   const user = {
     id: '11111111-1111-4111-8111-111111111111',
     aud: 'authenticated',
@@ -81,6 +84,15 @@ try {
     page.getByRole('button', { name: 'Profile settings' }).click()
   await open()
   const modal = page.getByRole('dialog')
+  await modal.waitFor()
+  await mkdir('.npm-cache/qa', { recursive: true })
+  for (const width of [1440, 1280, 1024, 768, 430, 390, 360]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    const report = await new AxeBuilder({ page }).include('.account-dialog').withTags(['wcag2a','wcag2aa','wcag21aa']).analyze()
+    assert.deepEqual(report.violations.map(item => item.id), [], 'Account accessibility at ' + width)
+    await page.screenshot({path: '.npm-cache/qa/account-' + width + '.png'})
+  }
   await modal.getByRole('button', { name: 'Sign up', exact: true }).click()
   await modal.getByLabel('Email').fill(user.email)
   await modal.getByLabel('Password', { exact: true }).fill('fixture-password')

@@ -17,7 +17,10 @@
       u.searchParams.get('destination') !== 'Home & lane'
     )
       throw Error('Journey URL')
+    await p.getByRole('button', { name: 'Save routine' }).click()
+    await p.getByRole('link', { name: 'College to Home in Maps' }).waitFor()
     await p.reload()
+    await p.getByRole('link', { name: 'College to Home in Maps' }).waitFor()
     await p.getByRole('button', { name: 'Settings', exact: true }).click()
     if (
       (await p.getByLabel('Home', { exact: true }).inputValue()) !==

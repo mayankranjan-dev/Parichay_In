@@ -73,28 +73,40 @@ try {
 
   const configured = await browser.newPage()
   await configured.route('**/api/speech/providers', (route) =>
-    route.fulfill({ json: { sarvam: true } }),
+    route.fulfill({ json: { sarvam: true, transcription: ['en-IN', 'hi-IN'], translation: ['en-IN', 'hi-IN'], synthesis: ['en-IN', 'hi-IN'] } }),
   )
   await configured.goto(url)
   await configured.getByLabel('Voice provider').selectOption('sarvam')
-  await configured.getByText('Audio is sent to Sarvam when you finish.').waitFor()
+  await configured
+    .getByText('Audio is sent to Sarvam when you finish.')
+    .waitFor()
   console.log('Configured provider selection and consent notice passed.')
 
-  await configured.route('**/api/capabilities', (route) =>
-    route.fulfill({ json: { language_provider: true } }),
-  )
-  await configured.route('**/api/translate', (route) =>
+  await configured.route('**/api/speech/translate', (route) =>
     route.fulfill({ json: { text: 'नमस्ते' } }),
   )
   await configured.goto(new URL('/talk', url).href)
-  await configured.getByLabel('English original').fill('Hello')
-  await configured.getByRole('button', { name: 'Translate to Hindi' }).click()
-  await configured.getByLabel('Hindi translation').fill('नमस्कार')
-  await configured.getByLabel('Speaker').selectOption('Hindi')
-  await configured.getByLabel('Hindi original').fill('धन्यवाद')
-  await configured.getByLabel('Speaker').selectOption('English')
-  assert.equal(await configured.getByLabel('English original').inputValue(), 'Hello')
-  assert.equal(await configured.getByLabel('Hindi translation').inputValue(), 'नमस्कार')
+  await configured.getByLabel('Use browser dictation').waitFor()
+  await configured.getByLabel('Original transcript').fill('Hello')
+  await configured
+    .getByRole('button', { name: 'Translate', exact: true })
+    .click()
+  await configured.getByRole('textbox', { name: 'Translation', exact: true }).fill('नमस्कार')
+  await configured
+    .getByRole('button', { name: 'Speaker 2', exact: true })
+    .click()
+  await configured.getByLabel('Original transcript').fill('धन्यवाद')
+  await configured
+    .getByRole('button', { name: 'Speaker 1', exact: true })
+    .click()
+  assert.equal(
+    await configured.getByLabel('Original transcript').inputValue(),
+    'Hello',
+  )
+  assert.equal(
+    await configured.getByRole('textbox', { name: 'Translation', exact: true }).inputValue(),
+    'नमस्कार',
+  )
   console.log('Mocked translation and separate speaker drafts passed.')
 } finally {
   await browser.close()
