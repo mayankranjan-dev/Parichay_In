@@ -31,7 +31,7 @@ function readJourneys(storage: WorkspaceStorage): Journey[] {
     return []
   }
 }
-function load(storage: WorkspaceStorage): Record<Kind, string> {
+export function loadPlaces(storage: WorkspaceStorage): Record<Kind, string> {
   const places = { Home: '', College: '', Workplace: '' }
   try {
     const stored = JSON.parse(storage.getItem(key) ?? '{}')
@@ -63,7 +63,7 @@ export function Routines({
       setMessage('Could not save the journey.')
     }
   }
-  const [places, setPlaces] = useState(() => load(storage))
+  const [places, setPlaces] = useState(() => loadPlaces(storage))
   const [saved, setSaved] = useState(places)
   const [from, setFrom] = useState<Kind>('College')
   const [to, setTo] = useState<Kind>('Home')

@@ -25,7 +25,7 @@ try {
     }),
   )
   await page.getByRole('button', { name: 'Finish listening' }).click()
-  await page.getByRole('button', { name: 'Review request' }).click()
+  await page.getByRole('button', { name: 'Review draft in Plan' }).click()
   const cards = page.locator('.task-editor')
   await cards.nth(1).waitFor()
   assert(
@@ -72,6 +72,10 @@ try {
   assert(!(await page.getByLabel('Complete task 2', {exact:true}).isChecked()))
   await page.getByLabel('Your transcript').fill('complete clinic')
   await page.getByRole('button', {name:'Review request'}).click()
+  const confirm = page.getByRole('button', { name: 'Confirm completion' })
+  await confirm.waitFor()
+  assert(!(await page.getByLabel('Complete task 2', {exact:true}).isChecked()))
+  await confirm.click()
   await page.getByText('All tasks complete', {exact:true}).waitFor()
   await page.getByRole('button', {name:'Remove task 2'}).click()
   await page.getByRole('button', {name:'Remove task 1'}).click()

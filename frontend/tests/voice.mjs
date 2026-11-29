@@ -65,6 +65,7 @@ try {
     .waitFor()
   await page.getByLabel('Your transcript').fill('Collect my parcel')
   await page.getByRole('button', { name: 'Review request' }).click()
+  await page.getByRole('button', { name: 'Review draft in Plan' }).click()
   await page.locator('.task-editor').first().waitFor()
   assert.equal(new URL(page.url()).pathname, '/plan')
   console.log(

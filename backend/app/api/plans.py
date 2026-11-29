@@ -1,9 +1,10 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel
 
+from ..assistant import Answer, AssistantRequest, analyze
 from ..planning import (
     RequestText,
     Review,
@@ -16,6 +17,15 @@ from ..planning import (
 from ..providers import ask, configured
 
 router = APIRouter()
+
+
+@router.post("/assistant", response_model=Answer)
+def assistant_request(body: AssistantRequest, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return analyze(body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/extract", response_model=Review)

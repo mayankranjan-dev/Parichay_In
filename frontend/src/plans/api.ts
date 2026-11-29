@@ -22,11 +22,12 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   }
   return response.json()
 }
-export function post<T>(path: string, data: unknown) {
+export function post<T>(path: string, data: unknown, signal?: AbortSignal) {
   return api<T>(path, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
+    signal,
   })
 }
 export function maps(
@@ -34,11 +35,13 @@ export function maps(
   search = false,
   origin = '',
   waypoints: string[] = [],
+  travel?: 'walking' | 'driving' | 'transit',
 ) {
   const params = new URLSearchParams({ api: '1' })
   params.set(search ? 'query' : 'destination', destination)
   if (!search && origin) params.set('origin', origin)
   if (!search && waypoints.length) params.set('waypoints', waypoints.join('|'))
+  if (!search && travel) params.set('travelmode', travel)
   return (
     'https://www.google.com/maps/' + (search ? 'search' : 'dir') + '/?' + params
   )

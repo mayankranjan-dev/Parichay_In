@@ -12,6 +12,7 @@ export function useVoice(
   setText: (value: string) => void,
   language: string,
   provider: SpeechProvider = browserSpeech,
+  onCaptured?: (value: string) => void,
 ) {
   const [state, setState] = useState<VoiceState>('idle')
   const [error, setError] = useState('')
@@ -39,6 +40,7 @@ export function useVoice(
   }
   function start() {
     if (session.current) return
+    window.dispatchEvent(new Event('parichay:recording'))
     window.speechSynthesis?.cancel()
     const token = ++generation.current
     original.current = text
@@ -55,7 +57,11 @@ export function useVoice(
         result(value) {
           if (token !== generation.current) return
           captured = value
-          setText([original.current.trim(), value].filter(Boolean).join(' '))
+          setText(
+            onCaptured
+              ? value
+              : [original.current.trim(), value].filter(Boolean).join(' '),
+          )
         },
         processing() {
           if (token === generation.current) setState('processing')
@@ -71,6 +77,7 @@ export function useVoice(
           }
           release()
           setState('success')
+          onCaptured?.(captured)
         },
       })
       timer.current = window.setTimeout(() => fail('timeout'), 18000)
@@ -86,6 +93,7 @@ export function useVoice(
   }
   function stop() {
     setState('processing')
+    clearTimeout(timer.current)
     timer.current = window.setTimeout(() => fail('timeout'), 22000)
     try {
       session.current?.stop()

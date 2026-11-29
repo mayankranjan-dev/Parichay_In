@@ -110,6 +110,12 @@ try {
     await page.getByLabel('Home', { exact: true }).inputValue(),
     'Account fixture',
   )
+  await page.getByRole('button', { name: 'Home', exact: true }).click()
+  await page.getByLabel('Your transcript').fill('Take me home')
+  await page.getByRole('button', { name: 'Review request' }).click()
+  const homeLink = await page.getByRole('link', { name: 'Get Directions' }).getAttribute('href')
+  assert.equal(new URL(homeLink).searchParams.get('destination'), 'Account fixture')
+  await page.getByRole('button', { name: 'Settings', exact: true }).click()
   assert(!rows.has('parichay-in:approved-plans:v1:guest-fixture'))
   await page
     .getByRole('button', { name: 'Import guest plans', exact: true })
@@ -151,7 +157,7 @@ try {
     'Guest fixture',
   )
   console.log(
-    'Mocked Supabase signup, login, session restoration, consented import, sync, outage fallback and logout passed.',
+    'Mocked Supabase signup, login, assistant home routing, session restoration, consented import, sync, outage fallback and logout passed.',
   )
 } finally {
   await browser.close()

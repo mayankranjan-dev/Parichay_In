@@ -11,7 +11,7 @@ import {
 import { Playback } from './voice/Playback'
 import { sarvamSpeech } from './voice/sarvam'
 import { Translation } from './components/Translation'
-import { Routines } from './plans/Routines'
+import { loadPlaces, Routines } from './plans/Routines'
 import { api, post, maps, type Review } from './plans/api'
 import { TaskEditor } from './plans/TaskEditor'
 import { Waveform } from './components/Waveform'
@@ -20,6 +20,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './components/Icon'
 import { Skyline } from './components/Skyline'
 import { useVoice } from './voice/useVoice'
+import { answerRequest, type Conversation, type Reply } from './voice/assistant'
 import {
   loadApprovedPlans,
   saveApprovedPlan,
@@ -115,6 +116,11 @@ export function App({
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<string[] | null>(null)
   const [nearby, setNearby] = useState('')
+  const [voiceSearch, setVoiceSearch] = useState(false)
+  const [reply, setReply] = useState<Reply | null>(null)
+  const [analyzing, setAnalyzing] = useState(false)
+  const conversation = useRef<Conversation>({})
+  const pendingRequest = useRef<AbortController | null>(null)
   const [budget, setBudget] = useState('')
   const [provider, setProvider] = useState(false)
   const [useAI, setUseAI] = useState(false)
@@ -146,6 +152,7 @@ export function App({
     setTranscript,
     language,
     engine === 'sarvam' ? sarvamSpeech : browserSpeech,
+    (text) => void askAssistant(text),
   )
   const cancelOnNavigation = useRef(voice.cancel)
   cancelOnNavigation.current = voice.cancel
@@ -163,11 +170,15 @@ export function App({
   useEffect(() => {
     const pop = () => {
       if (recording.current) cancelOnNavigation.current()
+      pendingRequest.current?.abort()
       setSection(currentSection())
       setNotice('')
     }
     window.addEventListener('popstate', pop)
-    return () => window.removeEventListener('popstate', pop)
+    return () => {
+      window.removeEventListener('popstate', pop)
+      pendingRequest.current?.abort()
+    }
   }, [])
   useEffect(() => {
     document.title =
@@ -184,6 +195,7 @@ export function App({
   }, [city, language, storage])
   function changeSection(value: string, anchor?: string) {
     if (voice.active) voice.cancel()
+    pendingRequest.current?.abort()
     if (sectionPath(value) !== window.location.pathname)
       history.pushState(null, '', sectionPath(value))
     setSection(value)
@@ -194,6 +206,42 @@ export function App({
       )
   }
   const next = plan.tasks.find((item) => !item.completed)
+  async function askAssistant(text: string) {
+    if (!text.trim() || pendingRequest.current || busy) return
+    const controller = new AbortController()
+    pendingRequest.current = controller
+    setAnalyzing(true)
+    setReply(null)
+    try {
+      const result = await answerRequest(
+        text,
+        conversation.current,
+        {
+          language,
+          city,
+          home: loadPlaces(storage).Home,
+          tasks: plan.tasks,
+          speech,
+          provider,
+        },
+        controller.signal,
+      )
+      if (controller.signal.aborted) return
+      if (result.context) conversation.current = result.context
+      setReply(result.reply)
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setReply({
+          title: 'Request unavailable',
+          text:
+            error instanceof Error ? error.message : 'Try your request again.',
+          retry: true,
+        })
+    } finally {
+      pendingRequest.current = null
+      setAnalyzing(false)
+    }
+  }
   function updatePlan(updated: ApprovedPlan) {
     setPlan(updated)
     setDirty(true)
@@ -248,6 +296,7 @@ export function App({
     }
     if (review.intent === 'nearby') {
       setNearby(review.query)
+      setVoiceSearch(false)
       changeSection('Discover')
       return
     }
@@ -259,7 +308,12 @@ export function App({
           target &&
           t.label.toLocaleLowerCase().includes(target),
       )
-      if (matches.length === 1) complete(matches[0].id)
+      if (matches.length === 1)
+        setReply({
+          title: 'Confirm task completion',
+          text: `Mark “${matches[0].label}” complete?`,
+          complete: matches[0].id,
+        })
       else
         setNotice(
           'Which task did you complete? Use its checkbox, or say “complete” and its title.',
@@ -459,11 +513,17 @@ export function App({
                         type="button"
                         className="capture"
                         disabled={
+                          analyzing ||
                           voice.state === 'processing' ||
                           voice.state === 'starting'
                         }
                         onClick={
-                          voice.state === 'listening' ? voice.stop : voice.start
+                          voice.state === 'listening'
+                            ? voice.stop
+                            : () => {
+                                setReply(null)
+                                voice.start()
+                              }
                         }
                       >
                         <Icon name="talk" size={18} />
@@ -525,6 +585,10 @@ export function App({
                   hidden={section === 'Plan' && input === 'Document'}
                   onSubmit={(event) => {
                     event.preventDefault()
+                    if (!useAI || section === 'Home') {
+                      void askAssistant(transcript)
+                      return
+                    }
                     void run(async () => {
                       receive(
                         await post<Review>('extract', {
@@ -542,12 +606,15 @@ export function App({
                     id="transcript"
                     rows={2}
                     maxLength={12000}
-                    readOnly={voice.active}
+                    readOnly={voice.active || analyzing}
                     value={transcript}
-                    onChange={(event) => setTranscript(event.target.value)}
-                    placeholder="Speak or type an errand…"
+                    onChange={(event) => {
+                      setTranscript(event.target.value)
+                      setReply(null)
+                    }}
+                    placeholder="Speak or type a request…"
                   />
-                  {provider && (
+                  {provider && section === 'Plan' && (
                     <label>
                       <input
                         type="checkbox"
@@ -558,16 +625,167 @@ export function App({
                     </label>
                   )}
                   <div className="input-footer">
-                    <small>Edit before adding to your day.</small>
+                    <small>Edit or type a request.</small>
                     <button
                       type="submit"
                       className="text-button"
-                      disabled={voice.active || !transcript.trim()}
+                      disabled={voice.active || analyzing || !transcript.trim()}
                     >
                       Review request
                     </button>
                   </div>
                 </form>
+                {analyzing && (
+                  <p className="assistant-reply" role="status">
+                    Analyzing request…
+                  </p>
+                )}
+                {reply && !voice.active && (
+                  <section
+                    className="assistant-reply"
+                    aria-label="Assistant response"
+                  >
+                    <div aria-live="polite">
+                      <h3>{reply.title}</h3>
+                      <p>{reply.text}</p>
+                    </div>
+                    {reply.tasks && (
+                      <ul>
+                        {reply.tasks.slice(0, 5).map((item) => (
+                          <li key={item.id}>
+                            {[item.label, item.destination, item.appointment]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </li>
+                        ))}
+                        {reply.tasks.length > 5 && (
+                          <li>{reply.tasks.length - 5} more stops</li>
+                        )}
+                      </ul>
+                    )}
+                    <div className="task-tools">
+                      {reply.href && (
+                        <a
+                          className="button primary"
+                          href={reply.href}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {reply.link}
+                        </a>
+                      )}
+                      {reply.tasks && (
+                        <button
+                          type="button"
+                          className="button primary"
+                          onClick={() => {
+                            if (!reply.tasks) return
+                            if (plan.tasks.length + reply.tasks.length > 40) {
+                              setNotice('A plan can contain up to 40 tasks.')
+                              return
+                            }
+                            receive({
+                              intent: 'add',
+                              tasks: reply.tasks,
+                              query: '',
+                              warnings: [],
+                            })
+                            setInput('Voice')
+                            setReply(null)
+                            setTranscript('')
+                          }}
+                        >
+                          Review draft in Plan
+                        </button>
+                      )}
+                      {reply.complete && (
+                        <button
+                          type="button"
+                          className="button primary"
+                          onClick={() => {
+                            const task = plan.tasks.find(
+                              (item) => item.id === reply.complete,
+                            )
+                            if (task && !task.completed) complete(task.id)
+                            setReply(null)
+                          }}
+                        >
+                          Confirm completion
+                        </button>
+                      )}
+                      {reply.route && (
+                        <button
+                          type="button"
+                          className="text-button"
+                          onClick={() => {
+                            if (reply.query) {
+                              setNearby(reply.query)
+                              setVoiceSearch(true)
+                              setBudget('')
+                            }
+                            if (reply.route) {
+                              if (reply.route === 'Plan') setInput('Voice')
+                              changeSection(reply.route)
+                            }
+                          }}
+                        >
+                          Open {reply.route}
+                        </button>
+                      )}
+                      {reply.retry && (
+                        <button
+                          type="button"
+                          onClick={() => void askAssistant(transcript)}
+                        >
+                          Retry request
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          document.getElementById('transcript')?.focus()
+                        }
+                      >
+                        Edit request
+                      </button>
+                    </div>
+                    <Playback
+                      text={reply.text}
+                      language={reply.translation?.language ?? language}
+                      cloud={
+                        sarvam &&
+                        speech.synthesis.includes(
+                          reply.translation?.language ?? language,
+                        )
+                      }
+                      translateFrom={
+                        !reply.translation &&
+                        sarvam &&
+                        !['en-IN', 'hi-IN'].includes(language) &&
+                        speech.translation.includes(language)
+                          ? 'en-IN'
+                          : undefined
+                      }
+                      disabled={voice.active}
+                      compact
+                    />
+                  </section>
+                )}
+                {(reply || analyzing || transcript) && (
+                  <button
+                    type="button"
+                    className="text-button clear-conversation"
+                    disabled={voice.active}
+                    onClick={() => {
+                      pendingRequest.current?.abort()
+                      conversation.current = {}
+                      setTranscript('')
+                      setReply(null)
+                    }}
+                  >
+                    Clear conversation
+                  </button>
+                )}
                 <details
                   className="document-import"
                   hidden={section === 'Home' || input !== 'Document'}
@@ -662,7 +880,9 @@ export function App({
           {section === 'Discover' && (
             <section className="content-card">
               <Icon name="discover" size={32} />
-              <h2>Find a place in {city}</h2>
+              <h2>
+                {voiceSearch ? 'Find a place' : 'Find a place in ' + city}
+              </h2>
               <fieldset className="input-switch" aria-label="Place categories">
                 {[
                   'Groceries',
@@ -674,7 +894,10 @@ export function App({
                     type="button"
                     key={category}
                     aria-pressed={nearby === category}
-                    onClick={() => setNearby(category)}
+                    onClick={() => {
+                      setVoiceSearch(false)
+                      setNearby(category)
+                    }}
                   >
                     {category}
                   </button>
@@ -704,7 +927,7 @@ export function App({
                 <a
                   className="text-button"
                   href={maps(
-                    [budget, nearby.trim(), 'near', city]
+                    [budget, nearby.trim(), voiceSearch ? '' : 'near ' + city]
                       .filter(Boolean)
                       .join(' '),
                     true,
@@ -716,8 +939,9 @@ export function App({
                 </a>
               )}
               <p>
-                Search Google Maps for places in {city}. Maps provides the
-                results.
+                {voiceSearch
+                  ? 'Google Maps provides the results and directions.'
+                  : `Search Google Maps for places in ${city}. Maps provides the results.`}
               </p>
             </section>
           )}
@@ -772,6 +996,8 @@ export function App({
               <p>
                 Approved plans are saved in this browser on this device. Browser
                 speech capture may use your browser provider’s speech service.
+                When Sarvam is configured, it may receive requests that need
+                language analysis.
               </p>
               <h2>Account</h2>
               <p>

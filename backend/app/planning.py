@@ -143,9 +143,12 @@ def extract(text: str, commands: bool = True) -> Review:
         raise ValueError("Provide between 1 and 40 short errands.")
     # Explicit sequential connectors preserve their adjacent task relationship.
     for previous, current in itertools.pairwise(tasks):
+        connector = r"and then|then|phir|fir|फिर"
+        if re.search(r"\bafterwards?$", current.label, re.IGNORECASE):
+            connector += "|and"
         transition = (
             re.escape(previous.label)
-            + r"\s*[,;]?\s*(?:and then|then|phir|fir|फिर)\s+"
+            + rf"\s*[,;]?\s*(?:{connector})\s+"
             + re.escape(current.label)
         )
         if (

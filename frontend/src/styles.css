@@ -857,3 +857,17 @@ h3 {
 .speaker-controls select { width:100%; padding:8px; border:1px solid var(--line); }
 .speaker-controls [aria-pressed='true'] { background:var(--sand); }
 .task-tools audio { width:min(100%,360px); }
+.assistant-reply {
+  margin: 12px 0 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.assistant-reply h3 { font-size: 1rem; margin: 0 0 4px; }
+.assistant-reply p { margin: 0 0 10px; }
+.assistant-reply ul { margin: 0 0 10px; padding-inline-start: 22px; list-style: disc; }
+.assistant-reply .task-tools { gap: 8px; align-items: center; }
+.assistant-reply .task-tools + .task-tools { margin-top: 8px; }
+.clear-conversation { margin-top: 8px; }

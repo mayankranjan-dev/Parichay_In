@@ -71,7 +71,7 @@ For optional provider configuration, run `uv run --locked --env-file ../.env uvi
 
 For backend checks, run `uv run ruff check app tests` and `uv run python -m unittest discover -s tests` in `backend/`. With the application running, execute `npx playwright install chromium`, `npm test`, `npm run lint` and `npm run build` in `frontend/`.
 
-Run `node tests/voice.mjs` with standalone Google Chrome installed to check voice feedback and provider selection. Set `QA_URL` if the app uses a different local port. The automated speech checks use simulated events or headless Chrome. Test normal dictation separately with a physical microphone.
+Run `node tests/assistant.mjs` against a keyless instance to exercise automatic speech-to-action, Maps, location permission, multilingual understanding and clarification. Set `QA_URL` for a different local port. To test live Sarvam end to end, point `QA_SPEECH_FILE` at a PCM WAV containing “ATMs near airport in Pune where I am right now” followed by silence and run the same suite against the configured instance. This mode also exercises Kannada translation and synthesis. Run `node tests/voice.mjs` against a keyless instance with standalone Chrome installed to check voice feedback and provider selection. A physical microphone and audible playback require device testing.
 
 With a Supabase URL and publishable key included in the frontend build, run `node tests/account.mjs` to exercise account workflows against simulated Supabase responses. Use `supabase/tests/workspace_rls.sql` against a database with the workspace migration applied to verify access policies.
 
@@ -83,7 +83,8 @@ React, TypeScript, Vite and Tailwind CSS serve the dashboard. FastAPI and Pydant
 Parichay_In/
 ├── backend/
 │   ├── app/
-│   │   ├── api/              # Health, planning and document endpoints
+│   │   ├── api/              # Health, assistant, speech, planning and documents
+│   │   ├── assistant.py      # Intent recognition and validated model fallback
 │   │   ├── documents.py      # PDF, DOCX and TXT extraction
 │   │   ├── limits.py         # Request size and rate limits
 │   │   ├── planning.py       # Task extraction and scheduling
@@ -120,16 +121,20 @@ Parichay_In/
 | `FRONTEND_PORT` | Optional Compose host port. Defaults to 3000. |
 | `OPENAI_API_KEY` | Optional server-side credential for opt-in online parsing and translation. |
 | `PARICHAY_MODEL` | Optional Chat Completions model for the authorized server-side provider. |
-| `SARVAM_API_KEY` | Optional server-side key for Sarvam transcription, translation and synthesis. |
+| `SARVAM_API_KEY` | Optional server-side key for Sarvam speech, translation and intent analysis. |
 | `VITE_SUPABASE_URL` | Public Supabase project URL for the frontend build. |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser publishable key. `VITE_SUPABASE_ANON_KEY` is accepted for legacy projects. |
 | `WISPR_API_KEY` | Reserved placeholder for a future authorized integration. |
 
-Speech availability depends on browser, locale, connection and device permissions. The browser may send audio to its speech service. The app does not keep audio recordings. The backend processes document bytes in memory. Opt-in online requests send the selected text to the configured provider. Maps receives the locations passed to it. Browser local storage holds guest plans and locations on that device.
+Speech availability depends on browser, locale, connection and device permissions. Browser dictation may send audio to the browser's speech service. The assistant keeps conversation context in memory for the current visit. The backend handles audio and documents in memory. With Sarvam configured, the assistant may send a request it cannot classify locally to Sarvam for language analysis or translation. Coordinates stay in the browser until the user opens a directions link with a device origin. Browser local storage holds guest plans and saved locations.
 
 ## Using the app
 
-Home shows the current plan's progress, next stop, recent itineraries and routine shortcuts. Use Plan to enter errands by voice, text or document, resolve missing details and approve the itinerary. Saved holds approved plans and On My Way. Settings lets you edit saved locations and explains which preferences stay on the device.
+Home analyzes a request as soon as transcription finishes. Try “ATMs near airport in Pune where I am right now.” The assistant offers a Google Maps search near Pune Airport and can open Discover with the search filled in. Follow with “What about pharmacies?” to reuse the landmark. Use **Clear conversation** to start fresh. Open Maps to see businesses and directions. For a search near the device, the assistant checks location permission and falls back to the selected city if access is unavailable. Geolocation requires localhost or HTTPS. [Google Maps URLs](https://developers.google.com/maps/documentation/urls/get-started)
+
+You can also ask for directions, the next task, your saved home, an itinerary or a translation. The Home response offers transcript editing and spoken playback. Review itinerary drafts in Plan and approve to save. Voice-requested task completion requires confirmation. Saved holds approved plans and On My Way. Settings lets you edit saved locations and preferences.
+
+The assistant uses local English, Hindi and Hinglish parsing for common requests. With Sarvam configured, FastAPI sends unresolved requests to `glm5.3-flash`, validates the response against an intent schema, and can use translation for unresolved supported non-English requests. The app builds Maps links and drafts through its own logic. Local interpreting and guest planning work with no provider credentials. [Sarvam Chat Completions](https://docs.sarvam.ai/api/token-factory/chat-completions)
 
 Browser speech starts by default when no Sarvam key is configured. If the browser reports a speech-service network failure, try standalone Chrome on localhost or HTTPS, or type the request. The Sarvam option sends up to 25 seconds of audio for transcription, with a 1 MB request limit. Live Sarvam transcription, translation and synthesis returned successful responses in local verification using a short synthetic speech sample. [Sarvam Speech-to-Text REST API](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api)
 

@@ -1,6 +1,7 @@
 import base64
 import json
 import os
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 from fastapi import HTTPException
@@ -25,7 +26,7 @@ def configured() -> bool:
     return bool(os.getenv("SARVAM_API_KEY", "").strip())
 
 
-def request(path: str, body: dict) -> dict:
+def request(path: str, body: dict, *, timeout: int = 15) -> dict:
     key = os.getenv("SARVAM_API_KEY", "").strip()
     if not key:
         raise HTTPException(503, "Sarvam is unavailable.")
@@ -35,18 +36,22 @@ def request(path: str, body: dict) -> dict:
         headers={"api-subscription-key": key, "Content-Type": "application/json"},
     )
     try:
-        with urlopen(req, timeout=15) as response:
+        with urlopen(req, timeout=timeout) as response:
             data = json.loads(response.read(2_000_000))
         if not isinstance(data, dict):
             raise TypeError
         return data
+    except HTTPError as exc:
+        if exc.code == 429:
+            raise HTTPException(429, "Sarvam is busy. Try again shortly.") from exc
+        raise HTTPException(502, "Sarvam could not complete the request.") from exc
     except (OSError, ValueError, TypeError) as exc:
         raise HTTPException(
             502, "Sarvam could not complete the request. Try again."
         ) from exc
 
 
-def translation(text: str, source: str, target: str) -> str:
+def translation(text: str, source: str, target: str, *, timeout: int = 15) -> str:
     result = request(
         "translate",
         {
@@ -55,6 +60,7 @@ def translation(text: str, source: str, target: str) -> str:
             "target_language_code": target,
             "model": "sarvam-translate:v1",
         },
+        timeout=timeout,
     ).get("translated_text")
     if not isinstance(result, str) or not result.strip():
         raise HTTPException(502, "Sarvam did not return a translation.")
