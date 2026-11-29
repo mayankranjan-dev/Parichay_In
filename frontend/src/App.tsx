@@ -1,10 +1,11 @@
+import { sarvamSpeech } from './voice/sarvam'
 import { Translation } from './components/Translation'
 import { Routines } from './plans/Routines'
 import { api, post, maps, type Review } from './plans/api'
 import { TaskEditor } from './plans/TaskEditor'
 import { Waveform } from './components/Waveform'
-import { inputLanguages } from './voice/provider'
-import { useEffect, useState } from 'react'
+import { browserSpeech, inputLanguages } from './voice/provider'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from './components/Icon'
 import { Skyline } from './components/Skyline'
 import { useVoice } from './voice/useVoice'
@@ -24,6 +25,13 @@ const sections = [
   'Saved',
   'Settings',
 ]
+function sectionPath(section: string) {
+  return section === 'Home' ? '/' : '/' + section.toLowerCase()
+}
+function currentSection() {
+  const path = window.location.pathname.replace(/\/$/, '') || '/'
+  return sections.find((section) => sectionPath(section) === path) ?? 'Home'
+}
 const quickActions = [
   {
     title: 'Plan My Day',
@@ -47,9 +55,17 @@ const quickActions = [
   },
 ]
 
+function readPreference(key: string, fallback: string) {
+  try {
+    return localStorage.getItem('parichay-in:' + key) || fallback
+  } catch {
+    return fallback
+  }
+}
+
 export function App() {
-  const [section, setSection] = useState('Home')
-  const [city, setCity] = useState('New Delhi')
+  const [section, setSection] = useState(currentSection)
+  const [city, setCity] = useState(() => readPreference('city', 'New Delhi'))
   const [transcript, setTranscript] = useState('')
   const [notice, setNotice] = useState('')
   const [plans, setPlans] = useState<ApprovedPlan[]>(() => {
@@ -64,10 +80,13 @@ export function App() {
   )
   const [dirty, setDirty] = useState(false)
   const [task, setTask] = useState('')
-  const [language, setLanguage] = useState(inputLanguages[0].code)
+  const [language, setLanguage] = useState(() =>
+    readPreference('language', inputLanguages[0].code),
+  )
   const [busy, setBusy] = useState(false)
   const [preview, setPreview] = useState<string[] | null>(null)
   const [nearby, setNearby] = useState('')
+  const [budget, setBudget] = useState('')
   const [provider, setProvider] = useState(false)
   const [useAI, setUseAI] = useState(false)
   useEffect(() => {
@@ -75,7 +94,23 @@ export function App() {
       .then((data) => setProvider(data.language_provider))
       .catch(() => {})
   }, [])
-  const voice = useVoice(transcript, setTranscript, language)
+  const [sarvam, setSarvam] = useState(false)
+  const [engine, setEngine] = useState('browser')
+  useEffect(() => {
+    api<{ sarvam: boolean }>('speech/providers')
+      .then((data) => setSarvam(data.sarvam))
+      .catch(() => {})
+  }, [])
+  const voice = useVoice(
+    transcript,
+    setTranscript,
+    language,
+    engine === 'sarvam' ? sarvamSpeech : browserSpeech,
+  )
+  const cancelOnNavigation = useRef(voice.cancel)
+  cancelOnNavigation.current = voice.cancel
+  const recording = useRef(voice.active)
+  recording.current = voice.active
   const voiceLabels = {
     idle: 'Start listening',
     starting: 'Connecting…',
@@ -84,10 +119,39 @@ export function App() {
     success: 'Speak again',
     error: 'Retry voice input',
   }
-  function changeSection(value: string) {
+  const [input, setInput] = useState('Voice')
+  useEffect(() => {
+    const pop = () => {
+      if (recording.current) cancelOnNavigation.current()
+      setSection(currentSection())
+      setNotice('')
+    }
+    window.addEventListener('popstate', pop)
+    return () => window.removeEventListener('popstate', pop)
+  }, [])
+  useEffect(() => {
+    document.title =
+      section === 'Home' ? 'PARICHAY In' : section + ' · PARICHAY In'
+    window.scrollTo(0, 0)
+  }, [section])
+  useEffect(() => {
+    try {
+      localStorage.setItem('parichay-in:city', city)
+      localStorage.setItem('parichay-in:language', language)
+    } catch {
+      /* Preferences remain usable for this visit. */
+    }
+  }, [city, language])
+  function changeSection(value: string, anchor?: string) {
     if (voice.active) voice.cancel()
+    if (sectionPath(value) !== window.location.pathname)
+      history.pushState(null, '', sectionPath(value))
     setSection(value)
     setNotice('')
+    if (anchor)
+      requestAnimationFrame(() =>
+        document.getElementById(anchor)?.scrollIntoView(),
+      )
   }
   const next = plan.tasks.find((item) => !item.completed)
   function updatePlan(updated: ApprovedPlan) {
@@ -106,6 +170,14 @@ export function App() {
     } catch {
       setNotice('Saving failed. Keep this tab open and retry.')
     }
+  }
+  function openSavedPlan(saved: ApprovedPlan) {
+    if (dirty) {
+      setNotice('Approve your current changes before opening another plan.')
+      return
+    }
+    setPlan(saved)
+    changeSection('Plan')
   }
   function complete(id: string) {
     const updated = {
@@ -156,6 +228,7 @@ export function App() {
     }
     if (plan.tasks.length + review.tasks.length > 40)
       throw new Error('A plan can contain up to 40 tasks.')
+    changeSection('Plan')
     updatePlan({ ...plan, tasks: [...plan.tasks, ...review.tasks] })
     setNotice(
       'Review each stop, confirm its destination or choose No travel needed.',
@@ -254,7 +327,7 @@ export function App() {
           Preparing your request…
         </div>
       )}
-      <div className="layout" inert={busy}>
+      <div className={'layout page-' + section.toLowerCase()} inert={busy}>
         <aside className="sidebar">
           <nav aria-label="Main navigation">
             {sections.map((item) => (
@@ -286,60 +359,97 @@ export function App() {
                 timeZone: 'Asia/Kolkata',
               }).format(new Date())}
             </p>
-            <h1>{section === 'Home' ? 'Namaste!' : section}</h1>
+            <h1>{section === 'Home' ? 'Namaste, ' + city : section}</h1>
           </div>
           {['Home', 'Plan'].includes(section) && (
             <>
               <section className="voice-section" aria-label="Voice request">
-                <div className="studio">
-                  <div className="studio-title">
-                    <h2>
-                      <Icon name="talk" size={18} />
-                      Voice assistant
-                    </h2>
-                    <span role="status">
-                      {
+                {section === 'Plan' && (
+                  <fieldset className="input-switch" aria-label="Request format">
+                    {['Voice', 'Text', 'Document'].map((option) => (
+                      <button
+                        key={option}
+                        type="button"
+                        aria-pressed={option === input}
+                        onClick={() => {
+                          if (voice.active) voice.cancel()
+                          setInput(option)
+                        }}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </fieldset>
+                )}
+                <div hidden={section === 'Plan' && input !== 'Voice'}>
+                  <div className="studio">
+                    <div className="studio-title">
+                      <h2>
+                        <Icon name="talk" size={18} />
+                        Voice assistant
+                      </h2>
+                      <span role="status">
                         {
-                          idle: 'Ready',
-                          starting: 'Connecting',
-                          listening: 'Listening',
-                          processing: 'Processing',
-                          success: 'Captured',
-                          error: 'Needs attention',
-                        }[voice.state]
-                      }
-                    </span>
-                  </div>
-                  <Waveform state={voice.state} />
-                  <div className="studio-controls">
-                    <button
-                      type="button"
-                      className="capture"
-                      disabled={
-                        voice.state === 'processing' ||
-                        voice.state === 'starting'
-                      }
-                      onClick={
-                        voice.state === 'listening' ? voice.stop : voice.start
-                      }
-                    >
-                      <Icon name="talk" size={18} />
-                      {voiceLabels[voice.state]}
-                    </button>
-                    {voice.active && (
+                          {
+                            idle: 'Ready',
+                            starting: 'Connecting',
+                            listening: 'Listening',
+                            processing: 'Processing',
+                            success: 'Transcript available',
+                            error: 'Needs attention',
+                          }[voice.state]
+                        }
+                      </span>
+                    </div>
+                    <Waveform state={voice.state} />
+                    <div className="studio-controls">
                       <button
                         type="button"
-                        className="cancel"
-                        onClick={voice.cancel}
+                        className="capture"
+                        disabled={
+                          voice.state === 'processing' ||
+                          voice.state === 'starting'
+                        }
+                        onClick={
+                          voice.state === 'listening' ? voice.stop : voice.start
+                        }
                       >
-                        Cancel
+                        <Icon name="talk" size={18} />
+                        {voiceLabels[voice.state]}
                       </button>
-                    )}
+                      {voice.active && (
+                        <button
+                          type="button"
+                          className="cancel"
+                          onClick={voice.cancel}
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+                    <span className="studio-language">
+                      {language === 'hi-IN' ? 'हिन्दी' : 'English'} ·{' '}
+                      {engine === 'sarvam'
+                        ? 'Sarvam transcription'
+                        : 'Browser speech'}
+                      <label className="speech-provider">
+                        <span>Voice provider</span>
+                        <select
+                          value={engine}
+                          disabled={voice.active}
+                          onChange={(event) => setEngine(event.target.value)}
+                        >
+                          <option value="browser">Browser speech</option>
+                          <option value="sarvam" disabled={!sarvam}>
+                            Sarvam{sarvam ? '' : ' · setup required'}
+                          </option>
+                        </select>
+                      </label>
+                      {engine === 'sarvam' && (
+                        <small>Audio is sent to Sarvam when you finish.</small>
+                      )}
+                    </span>
                   </div>
-                  <span className="studio-language">
-                    {language === 'hi-IN' ? 'हिन्दी' : 'English'} · Browser
-                    speech
-                  </span>
                 </div>
                 {voice.error && (
                   <p role="alert" className="error">
@@ -348,6 +458,7 @@ export function App() {
                 )}
                 <form
                   className="transcript"
+                  hidden={section === 'Plan' && input === 'Document'}
                   onSubmit={(event) => {
                     event.preventDefault()
                     void run(async () => {
@@ -393,7 +504,11 @@ export function App() {
                     </button>
                   </div>
                 </form>
-                <details className="document-import">
+                <details
+                  className="document-import"
+                  hidden={section === 'Home' || input !== 'Document'}
+                  open
+                >
                   <summary>Import errands from a document</summary>
                   <label>
                     Choose PDF, DOCX or UTF-8 TXT (up to 4 MB)
@@ -432,55 +547,84 @@ export function App() {
                   </label>
                 </details>
               </section>
-              <section className="quick-section">
-                <h2>Quick actions</h2>
-                <div className="quick-grid">
-                  {quickActions.map((action) =>
-                    action.title === 'Explore the City' ? (
-                      <div className="quick-card planned" key={action.title}>
-                        <Icon name={action.icon} />
-                        <span>{action.title}</span>
-                        <small>City+ · Planned</small>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        className="quick-card"
-                        key={action.title}
-                        onClick={() => {
-                          if (action.section === 'Plan')
-                            document.getElementById('new-task')?.focus()
-                          else changeSection(action.section)
-                        }}
-                      >
-                        <Icon name={action.icon} />
-                        <span>{action.title}</span>
-                        <small>
-                          {action.section === 'Discover'
-                            ? 'Maps search'
-                            : action.section === 'Talk'
-                              ? 'Language tools'
-                              : 'Open planner'}
-                        </small>
-                      </button>
-                    ),
-                  )}
-                  <button
-                    type="button"
-                    className="text-button"
-                    onClick={() => changeSection('Settings')}
-                  >
-                    On My Way ↗
-                  </button>
-                </div>
-              </section>
+              {section === 'Home' && (
+                <section className="quick-section">
+                  <h2>Quick actions</h2>
+                  <div className="quick-grid">
+                    {quickActions.map((action) =>
+                      action.title === 'Explore the City' ? (
+                        <div className="quick-card planned" key={action.title}>
+                          <Icon name={action.icon} />
+                          <span>{action.title}</span>
+                          <small>City+ · Planned</small>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="quick-card"
+                          key={action.title}
+                          onClick={() => {
+                            if (action.section === 'Plan') changeSection('Plan')
+                            else changeSection(action.section)
+                          }}
+                        >
+                          <Icon name={action.icon} />
+                          <span>{action.title}</span>
+                          <small>
+                            {action.section === 'Discover'
+                              ? 'Maps search'
+                              : action.section === 'Talk'
+                                ? 'Language tools'
+                                : 'Open planner'}
+                          </small>
+                        </button>
+                      ),
+                    )}
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => changeSection('Saved', 'on-my-way')}
+                    >
+                      On My Way ↗
+                    </button>
+                  </div>
+                </section>
+              )}
             </>
           )}
           {section === 'Talk' && <Translation available={provider} />}
           {section === 'Discover' && (
             <section className="content-card">
               <Icon name="discover" size={32} />
-              <h2>Place discovery</h2>
+              <h2>Find a place in {city}</h2>
+              <fieldset className="input-switch" aria-label="Place categories">
+                {[
+                  'Groceries',
+                  'Pharmacy',
+                  'Restaurants',
+                  'Public transport',
+                ].map((category) => (
+                  <button
+                    type="button"
+                    key={category}
+                    aria-pressed={nearby === category}
+                    onClick={() => setNearby(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </fieldset>
+              <label>
+                Budget preference{' '}
+                <select
+                  value={budget}
+                  onChange={(event) => setBudget(event.target.value)}
+                >
+                  <option value="">Any budget</option>
+                  <option value="budget friendly">Budget friendly</option>
+                  <option value="mid range">Mid range</option>
+                </select>
+              </label>
               <label>
                 Find nearby
                 <input
@@ -493,7 +637,12 @@ export function App() {
               {nearby.trim() && (
                 <a
                   className="text-button"
-                  href={maps(nearby + ' near ' + city, true)}
+                  href={maps(
+                    [budget, nearby.trim(), 'near', city]
+                      .filter(Boolean)
+                      .join(' '),
+                    true,
+                  )}
                   target="_blank"
                   rel="noreferrer"
                 >
@@ -510,31 +659,56 @@ export function App() {
             <section className="content-card">
               <Icon name="community" size={32} />
               <h2>Community is coming later</h2>
-              <p>Local connections are a future expansion of PARICHAY In.</p>
+              <p>
+                Share a journey, exchange local tips and discover useful stops
+                together.
+              </p>
+              <ul className="community-preview">
+                <li>
+                  <strong>Share a journey</strong>
+                  <p>Send a route and its stops to someone you trust.</p>
+                </li>
+                <li>
+                  <strong>Local suggestions</strong>
+                  <p>Offer practical tips for common errands.</p>
+                </li>
+                <li>
+                  <strong>Explore together</strong>
+                  <p>Find places through community recommendations.</p>
+                </li>
+              </ul>
             </section>
           )}
-          {section === 'Settings' && (
+          {(section === 'Saved' || section === 'Settings') && (
             <Routines
+              mode={section === 'Saved' ? 'journey' : 'locations'}
+              editLocations={() => changeSection('Settings')}
               stops={
                 dirty
                   ? []
                   : plan.tasks
                       .filter((t) => !t.completed && t.destination)
-                      .flatMap((t) => t.destination ? [t.destination] : [])
+                      .flatMap((t) => (t.destination ? [t.destination] : []))
               }
             />
           )}
           {section === 'Settings' && (
             <section className="content-card">
-              <h2>Your preferences</h2>
+              <h2>Preferences</h2>
               <p>Choose your city and language in the header.</p>
+              <h2>Accessibility and language</h2>
               <p id="language-note">
                 English and Hindi speech input are available in supporting
                 browsers. Open Talk for translation availability.
               </p>
+              <h2>Privacy</h2>
               <p>
                 Approved plans are saved in this browser on this device. Browser
                 speech capture may use your browser provider’s speech service.
+              </p>
+              <h2>Account</h2>
+              <p>
+                Account sign-in is planned. This device stores your settings.
               </p>
             </section>
           )}
@@ -559,16 +733,7 @@ export function App() {
                     type="button"
                     className="saved-plan"
                     key={saved.id}
-                    onClick={() => {
-                      if (dirty) {
-                        setNotice(
-                          'Approve your current changes before opening another plan.',
-                        )
-                        return
-                      }
-                      setPlan(saved)
-                      setSection('Plan')
-                    }}
+                    onClick={() => openSavedPlan(saved)}
                   >
                     {saved.tasks.length} tasks ·{' '}
                     {saved.tasks.filter((item) => item.completed).length}{' '}
@@ -593,152 +758,223 @@ export function App() {
             )}
           </p>
         </main>
-        <aside className="itinerary" aria-labelledby="itinerary-title">
-          <div className="panel-heading">
-            <Icon name="calendar" size={30} />
-            <div>
-              <h2 id="itinerary-title">Today’s itinerary</h2>
-              <p>
-                {city} ·{' '}
-                {new Intl.DateTimeFormat('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                  timeZone: 'Asia/Kolkata',
-                }).format(new Date())}
-              </p>
-            </div>
-          </div>
-          <div className="task-list">
-            {plan.tasks.length === 0 && (
-              <div className="empty-plan">
-                <Icon name="plan" size={25} />
-                <div>
-                  <h3>No tasks yet</h3>
-                  <p>Add your first stop below.</p>
-                </div>
-              </div>
-            )}
-            {plan.tasks.map((item, index) => (
-              <TaskEditor
-                key={item.id}
-                item={item}
-                index={index}
-                tasks={plan.tasks}
-                complete={() => complete(item.id)}
-                edit={(changes) =>
-                  updatePlan({
-                    ...plan,
-                    tasks: plan.tasks.map((t) =>
-                      t.id === item.id ? { ...t, ...changes } : t,
-                    ),
-                  })
-                }
-                move={(by) => {
-                  const tasks = plan.tasks.slice()
-                  tasks.splice(index, 1)
-                  tasks.splice(index + by, 0, item)
-                  updatePlan({ ...plan, tasks })
-                }}
-                remove={() =>
-                  updatePlan({
-                    ...plan,
-                    tasks: plan.tasks
-                      .filter((t) => t.id !== item.id)
-                      .map((t) => ({
-                        ...t,
-                        after: t.after?.filter((id) => id !== item.id),
-                      })),
-                  })
-                }
-              />
-            ))}
-          </div>
-          <form
-            className="add-task"
-            onSubmit={(event) => {
-              event.preventDefault()
-              if (!task.trim()) return
-              updatePlan({
-                ...plan,
-                tasks: [
-                  ...plan.tasks,
-                  {
-                    id: crypto.randomUUID(),
-                    label: task.trim(),
-                    completed: false,
-                  },
-                ],
-              })
-              setTask('')
-            }}
-          >
-            <label htmlFor="new-task">Add a task</label>
-            <input
-              id="new-task"
-              maxLength={200}
-              placeholder="What do you need to do?"
-              value={task}
-              onChange={(event) => setTask(event.target.value)}
-            />
-            <button
-              type="submit"
-              className="button secondary"
-              disabled={!task.trim() || plan.tasks.length >= 40}
-            >
-              <Icon name="plus" size={18} />
-              Add task
-            </button>
-          </form>
-          <button
-            type="button"
-            className="button primary"
-            disabled={
-              !dirty ||
-              plan.tasks.some(
-                (item) =>
-                  !item.label.trim() ||
-                  !!item.needs_time ||
-                  (!item.local && !item.destination?.trim()),
-              )
-            }
-            onClick={() =>
-              !plan.tasks.length ? persist(plan, 'Empty itinerary cleared.') : preview
-                ? persist(
-                    plan,
-                    'Itinerary approved. Next: ' +
-                      (next?.label ?? 'All tasks complete.'),
-                  )
-                : void run(reviewPlan)
-            }
-          >
-            {dirty && !plan.tasks.length ? 'Confirm empty itinerary' : preview ? 'Approve & save itinerary' : 'Review itinerary'}
-          </button>
-          {preview?.map((msg) => (
-            <p className="plan-warning" key={msg}>
-              {msg}
-            </p>
-          ))}
-          <div className="next-task">
-            <Icon name="navigate" size={20} />
-            <small>NEXT PENDING TASK</small>
+        {section === 'Home' && (
+          <aside className="itinerary overview" aria-labelledby="today-title">
+            <h2 id="today-title">Today in {city}</h2>
             <p>
-              {next?.label ||
-                (plan.tasks.length
-                  ? 'All tasks complete'
-                  : 'Waiting for a task')}
+              {plan.tasks.filter((task) => task.completed).length} of{' '}
+              {plan.tasks.length} tasks complete{dirty ? ' · Draft' : ''}
             </p>
+            {plan.tasks.length > 0 && (
+              <progress
+                aria-label="Today's progress"
+                value={plan.tasks.filter((task) => task.completed).length}
+                max={plan.tasks.length}
+              />
+            )}
+            <div className="next-task">
+              <h3>Next stop</h3>
+              <p>
+                {next?.label ??
+                  (plan.tasks.length
+                    ? 'All tasks complete'
+                    : 'No stops planned. Add an errand to get started.')}
+              </p>
+              {next?.destination && !dirty && (
+                <button
+                  type="button"
+                  className="button secondary"
+                  onClick={navigate}
+                >
+                  Open directions
+                </button>
+              )}
+            </div>
             <button
               type="button"
-              className="button secondary"
-              disabled={!next?.destination || dirty}
-              onClick={navigate}
+              className="button primary"
+              onClick={() => changeSection('Plan')}
             >
-              <Icon name="navigate" size={19} />
-              Open directions
+              Open Plan
             </button>
-            <small>Confirm your destination in Maps.</small>
-          </div>
-        </aside>
+            <h3>Recent approved plans</h3>
+            {plans.length ? (
+              <ul className="recent-plans">
+                {plans.slice(0, 3).map((saved) => (
+                  <li key={saved.id}>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() => openSavedPlan(saved)}
+                    >
+                      {saved.tasks[0]?.label ?? 'Approved itinerary'}
+                    </button>
+                    <small>
+                      {saved.tasks.length}{' '}
+                      {saved.tasks.length === 1 ? 'task' : 'tasks'}
+                    </small>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p>Approved itineraries appear in Saved.</p>
+            )}
+          </aside>
+        )}
+        {section === 'Plan' && (
+          <aside className="itinerary" aria-labelledby="itinerary-title">
+            <div className="panel-heading">
+              <Icon name="calendar" size={30} />
+              <div>
+                <h2 id="itinerary-title">Today’s itinerary</h2>
+                <p>
+                  {city} ·{' '}
+                  {new Intl.DateTimeFormat('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    timeZone: 'Asia/Kolkata',
+                  }).format(new Date())}
+                </p>
+              </div>
+            </div>
+            <div className="task-list">
+              {plan.tasks.length === 0 && (
+                <div className="empty-plan">
+                  <Icon name="plan" size={25} />
+                  <div>
+                    <h3>No tasks yet</h3>
+                    <p>Add your first stop below.</p>
+                  </div>
+                </div>
+              )}
+              {plan.tasks.map((item, index) => (
+                <TaskEditor
+                  key={item.id}
+                  item={item}
+                  index={index}
+                  tasks={plan.tasks}
+                  complete={() => complete(item.id)}
+                  edit={(changes) =>
+                    updatePlan({
+                      ...plan,
+                      tasks: plan.tasks.map((t) =>
+                        t.id === item.id ? { ...t, ...changes } : t,
+                      ),
+                    })
+                  }
+                  move={(by) => {
+                    const tasks = plan.tasks.slice()
+                    tasks.splice(index, 1)
+                    tasks.splice(index + by, 0, item)
+                    updatePlan({ ...plan, tasks })
+                  }}
+                  remove={() =>
+                    updatePlan({
+                      ...plan,
+                      tasks: plan.tasks
+                        .filter((t) => t.id !== item.id)
+                        .map((t) => ({
+                          ...t,
+                          after: t.after?.filter((id) => id !== item.id),
+                        })),
+                    })
+                  }
+                />
+              ))}
+            </div>
+            <form
+              className="add-task"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!task.trim()) return
+                updatePlan({
+                  ...plan,
+                  tasks: [
+                    ...plan.tasks,
+                    {
+                      id: crypto.randomUUID(),
+                      label: task.trim(),
+                      completed: false,
+                    },
+                  ],
+                })
+                setTask('')
+              }}
+            >
+              <label htmlFor="new-task">Add a task</label>
+              <input
+                id="new-task"
+                maxLength={200}
+                placeholder="What do you need to do?"
+                value={task}
+                onChange={(event) => setTask(event.target.value)}
+              />
+              <button
+                type="submit"
+                className="button secondary"
+                disabled={!task.trim() || plan.tasks.length >= 40}
+              >
+                <Icon name="plus" size={18} />
+                Add task
+              </button>
+            </form>
+            <button
+              type="button"
+              className="button primary"
+              disabled={
+                !dirty ||
+                plan.tasks.some(
+                  (item) =>
+                    !item.label.trim() ||
+                    !!item.needs_time ||
+                    (!item.local && !item.destination?.trim()),
+                )
+              }
+              onClick={() =>
+                !plan.tasks.length
+                  ? persist(plan, 'Empty itinerary cleared.')
+                  : preview
+                    ? persist(
+                        plan,
+                        'Itinerary approved. Next: ' +
+                          (next?.label ?? 'All tasks complete.'),
+                      )
+                    : void run(reviewPlan)
+              }
+            >
+              {dirty && !plan.tasks.length
+                ? 'Confirm empty itinerary'
+                : preview
+                  ? 'Approve & save itinerary'
+                  : 'Review itinerary'}
+            </button>
+            {preview?.map((msg) => (
+              <p className="plan-warning" key={msg}>
+                {msg}
+              </p>
+            ))}
+            <div className="next-task">
+              <Icon name="navigate" size={20} />
+              <small>NEXT PENDING TASK</small>
+              <p>
+                {next?.label ||
+                  (plan.tasks.length
+                    ? 'All tasks complete'
+                    : 'Waiting for a task')}
+              </p>
+              <button
+                type="button"
+                className="button secondary"
+                disabled={!next?.destination || dirty}
+                onClick={navigate}
+              >
+                <Icon name="navigate" size={19} />
+                Open directions
+              </button>
+              <small>Confirm your destination in Maps.</small>
+            </div>
+          </aside>
+        )}
       </div>
     </div>
   )

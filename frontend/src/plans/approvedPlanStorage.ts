@@ -13,6 +13,7 @@ export type ApprovedTask = {
 export type ApprovedPlan = {
   id: string
   tasks: ApprovedTask[]
+  savedAt?: number
 }
 
 const storagePrefix = 'parichay-in:approved-plans:v1:'
@@ -48,15 +49,20 @@ export function loadApprovedPlans(): ApprovedPlan[] {
 
     try {
       const plan: unknown = JSON.parse(stored)
-      if (isApprovedPlan(plan) && key === storagePrefix + plan.id) plans.push(plan)
+      if (isApprovedPlan(plan) && key === storagePrefix + plan.id)
+        plans.push(plan)
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error
     }
   }
-  return plans
+  return plans.sort((a, b) => (b.savedAt ?? 0) - (a.savedAt ?? 0))
 }
 
 export function saveApprovedPlan(plan: ApprovedPlan): void {
-  if (plan.tasks.length) localStorage.setItem(storagePrefix + plan.id, JSON.stringify(plan))
+  if (plan.tasks.length)
+    localStorage.setItem(
+      storagePrefix + plan.id,
+      JSON.stringify({ ...plan, savedAt: Date.now() }),
+    )
   else localStorage.removeItem(storagePrefix + plan.id)
 }

@@ -1,25 +1,34 @@
+import { Waveform } from './Waveform'
 import { useState } from 'react'
 import { post } from '../plans/api'
 import { useVoice } from '../voice/useVoice'
 export function Translation({ available }: { available: boolean }) {
   const [side, setSide] = useState<'English' | 'Hindi'>('English')
-  const [source, setSource] = useState('')
-  const [translated, setTranslated] = useState('')
+  const [turns, setTurns] = useState({
+    English: { source: '', translated: '' },
+    Hindi: { source: '', translated: '' },
+  })
+  const { source, translated } = turns[side]
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const target = side === 'English' ? 'Hindi' : 'English'
   const voice = useVoice(
     source,
-    (text) => {
-      setSource(text)
-      setTranslated('')
-    },
+    change,
     side === 'English' ? 'en-IN' : 'hi-IN',
   )
   function change(text: string) {
-    setSource(text)
-    setTranslated('')
+    setTurns((current) => ({
+      ...current,
+      [side]: { source: text, translated: '' },
+    }))
     setError('')
+  }
+  function setTranslated(text: string) {
+    setTurns((current) => ({
+      ...current,
+      [side]: { ...current[side], translated: text },
+    }))
   }
   function replay(text: string, lang: string) {
     voice.speak(text, lang === 'English' ? 'en-IN' : 'hi-IN')
@@ -30,10 +39,13 @@ export function Translation({ available }: { available: boolean }) {
       {!available ? (
         <p>
           Translation is unavailable until a language provider is configured.
-          English and Hindi dictation are available in the planner.
+          Set OPENAI_API_KEY and PARICHAY_MODEL on the server to enable it.
         </p>
       ) : (
         <>
+          <div className="conversation-wave">
+            <Waveform state={voice.state} />
+          </div>
           <label>
             Speaker
             <select
@@ -41,11 +53,11 @@ export function Translation({ available }: { available: boolean }) {
               disabled={busy || voice.active}
               onChange={(e) => {
                 setSide(e.target.value as typeof side)
-                change('')
+                setError('')
               }}
             >
-              <option>English</option>
-              <option>Hindi</option>
+              <option value="English">Speaker 1 · English</option>
+              <option value="Hindi">Speaker 2 · Hindi</option>
             </select>
           </label>
           <label>
@@ -114,6 +126,7 @@ export function Translation({ available }: { available: boolean }) {
                 {target} translation
                 <textarea
                   value={translated}
+                  readOnly={busy}
                   onChange={(e) => setTranslated(e.target.value)}
                 />
               </label>
