@@ -8,7 +8,9 @@ export type Review = {
 export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   const response = await fetch('/api/' + path, {
     ...options,
-    signal: AbortSignal.timeout(20000),
+    signal: options?.signal
+      ? AbortSignal.any([options.signal, AbortSignal.timeout(20000)])
+      : AbortSignal.timeout(20000),
   })
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))

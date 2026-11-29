@@ -31,7 +31,9 @@ class RequestLimits:
                 headers={"Retry-After": "60"},
             )(scope, receive, send)
         bucket.append(now)
-        limit = MAX_FILE if scope["path"] == "/api/documents" else 256_000
+        limit = {"/api/documents": MAX_FILE, "/api/speech/transcribe": 1_000_000}.get(
+            scope["path"], 256_000
+        )
         body = bytearray()
         while True:
             chunk = await receive()

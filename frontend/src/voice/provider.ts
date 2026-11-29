@@ -19,6 +19,7 @@ interface Recognition {
 }
 interface Callbacks {
   listening(): void
+  processing?(): void
   result(text: string): void
   error(code: string): void
   end(): void
@@ -41,7 +42,9 @@ const errors: Record<string, string> = {
   'audio-capture':
     'The microphone could not capture audio. Check your selected input device.',
   network:
-    'The browser lost contact with its speech service. Check your connection and retry.',
+    'The browser lost contact with its speech service. Try standalone Chrome on localhost or HTTPS, select a configured transcription provider, or type your request.',
+  'provider-unavailable': 'The transcription provider could not respond. Retry or type your request.',
+  'recording-too-large': 'The recording is too large. Try a shorter request.',
   'no-speech':
     'No speech was detected. Try again and speak after Listening appears.',
   'language-not-supported':

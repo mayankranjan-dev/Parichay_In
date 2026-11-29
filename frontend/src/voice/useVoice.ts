@@ -57,6 +57,9 @@ export function useVoice(
           captured = value
           setText([original.current.trim(), value].filter(Boolean).join(' '))
         },
+        processing() {
+          if (token === generation.current) setState('processing')
+        },
         error(code) {
           if (token === generation.current) fail(code)
         },
@@ -83,7 +86,7 @@ export function useVoice(
   }
   function stop() {
     setState('processing')
-    timer.current = window.setTimeout(() => fail('timeout'), 10000)
+    timer.current = window.setTimeout(() => fail('timeout'), 22000)
     try {
       session.current?.stop()
     } catch {
