@@ -8,6 +8,7 @@
     await p.getByLabel('Home', { exact: true }).fill('Home & lane')
     await p.getByLabel('College', { exact: true }).fill('Campus')
     await p.getByRole('button', { name: 'Save locations' }).click()
+    await p.getByRole('button', { name: 'Saved', exact: true }).click()
     const u = new URL(
       await p.getByRole('link', { name: /Open journey/ }).getAttribute('href'),
     )

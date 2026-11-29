@@ -53,6 +53,8 @@ Open <http://localhost:3000>. Vite forwards API requests to the backend at port 
 
 For backend checks, run `uv run ruff check app tests` and `uv run python -m unittest discover -s tests` in `backend/`. With the application running, execute `npx playwright install chromium`, `npm test`, `npm run lint` and `npm run build` in `frontend/`.
 
+Run `node tests/voice.mjs` with standalone Google Chrome installed to check voice feedback and provider selection. Set `QA_URL` if the app uses a different local port. The automated speech checks use simulated events or headless Chrome. Test normal dictation separately with a physical microphone.
+
 ## Project structure
 
 ```text
@@ -93,9 +95,16 @@ Parichay_In/
 | `FRONTEND_PORT` | Optional Compose host port. Defaults to 3000. |
 | `OPENAI_API_KEY` | Optional server-side credential for opt-in online parsing and translation. |
 | `PARICHAY_MODEL` | Optional Chat Completions model for the authorized server-side provider. |
+| `SARVAM_API_KEY` | Optional server-side key for Sarvam speech-to-text. |
 | `WISPR_API_KEY` | Reserved placeholder for a future authorized integration. |
 
 Speech availability depends on browser, locale, connection and device permissions. The browser may send audio to its speech service. The app does not keep audio recordings. The backend processes document bytes in memory. Opt-in online requests send the selected text to the configured provider. Maps receives the locations passed to it. Browser local storage holds approved plans and locations on that device.
+
+## Using the app
+
+Home shows the current plan's progress, next stop, recent itineraries and routine shortcuts. Use Plan to enter errands by voice, text or document, resolve missing details and approve the itinerary. Saved holds approved plans and On My Way. Settings lets you edit saved locations and explains which preferences stay on the device.
+
+Browser speech starts by default. If the browser reports a speech-service network failure, try standalone Chrome on localhost or HTTPS, or type the request. To enable the Sarvam option, set `SARVAM_API_KEY` on the FastAPI server and restart it. Docker Compose also reads this variable from its environment. Select Sarvam in the voice provider control. It sends up to 25 seconds of audio for transcription, with a 1 MB request limit. Live Sarvam transcription requires a provider key and remains unverified in this workspace. [Sarvam Speech-to-Text REST API](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/rest-api)
 
 ## Hosting and roadmap
 
