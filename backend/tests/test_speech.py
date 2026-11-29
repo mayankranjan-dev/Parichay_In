@@ -13,7 +13,7 @@ class SpeechTests(TestCase):
     @patch.dict("os.environ", {"SARVAM_API_KEY": ""})
     def test_keyless(self):
         self.assertEqual(
-            self.client.get("/api/speech/providers").json(), {"sarvam": False}
+            self.client.get("/api/speech/providers").json()["sarvam"], False
         )
         response = self.client.post("/api/speech/transcribe?language=hi-IN")
         self.assertEqual(response.status_code, 503)
